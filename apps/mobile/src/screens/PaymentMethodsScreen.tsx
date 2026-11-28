@@ -5,7 +5,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { fonts, radius, space, useTheme } from '../components/theme';
 import { Button, Empty, Input, Label, Loading, Row, Screen } from '../components/ui';
 import { t } from '../i18n';
-import { createPaymentMethod, updatePaymentMethod } from '../lib/api';
+import { createPaymentMethod, removePaymentMethod, updatePaymentMethod } from '../lib/api';
+import { confirm } from '../lib/confirm';
 import { useUserId } from '../lib/auth';
 import { friendlyError } from '../lib/errors';
 import { CardBrandIcon, PaymentMethodIcon } from '../components/PaymentMethodIcon';
@@ -30,6 +31,7 @@ export default function PaymentMethodsScreen() {
   const [editing, setEditing] = useState<{ id: string; name: string; emoji: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const all = methods.data ?? [];
   const system = all.filter((m) => m.owner_id === null);
@@ -40,6 +42,7 @@ export default function PaymentMethodsScreen() {
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
       await action();
       await invalidate();
@@ -56,6 +59,15 @@ export default function PaymentMethodsScreen() {
       setName('');
       setEmoji('');
     });
+
+  /** Elimina si nunca se usó; si no, la base lo archiva y se explica por qué. */
+  async function removeItem(m: PaymentMethod) {
+    if (!(await confirm(t.paymentMethods.confirmRemove(m.name), t.categories.remove, t.common.cancel))) return;
+    await run(async () => {
+      const r = await removePaymentMethod(m.id);
+      setNotice(r.result === 'deleted' ? t.paymentMethods.removed(m.name) : t.paymentMethods.archivedBecause(m.name, r.expenses));
+    });
+  }
 
   const renderRow = (m: PaymentMethod, i: number) => {
     const isEditing = editing?.id === m.id;
@@ -108,15 +120,27 @@ export default function PaymentMethodsScreen() {
                 {m.name}
               </Text>
             </Pressable>
+            {isArchived ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${t.categories.restore}: ${m.name}`}
+                hitSlop={8}
+                disabled={busy}
+                onPress={() => run(() => updatePaymentMethod(m.id, { archived_at: null }))}
+                style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.bg, opacity: pressed ? 0.6 : 1 }]}
+              >
+                <Ionicons name="arrow-undo-outline" size={18} color={theme.text} />
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={`${isArchived ? t.categories.restore : t.categories.archive}: ${m.name}`}
+              accessibilityLabel={`${t.categories.remove}: ${m.name}`}
               hitSlop={8}
               disabled={busy}
-              onPress={() => run(() => updatePaymentMethod(m.id, { archived_at: isArchived ? null : new Date().toISOString() }))}
+              onPress={() => void removeItem(m)}
               style={({ pressed }) => [styles.iconButton, { backgroundColor: theme.bg, opacity: pressed ? 0.6 : 1 }]}
             >
-              <Ionicons name={isArchived ? 'arrow-undo-outline' : 'archive-outline'} size={18} color={theme.text} />
+              <Ionicons name="trash-outline" size={18} color={theme.negative} />
             </Pressable>
           </Row>
         )}
@@ -148,6 +172,12 @@ export default function PaymentMethodsScreen() {
       </View>
 
       {error ? <Text style={{ color: theme.negative, fontSize: 15, fontWeight: '600' }}>{error}</Text> : null}
+      {notice ? (
+        <View style={[styles.notice, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Ionicons name="information-circle-outline" size={20} color={theme.text} />
+          <Text style={{ color: theme.text, fontSize: 15, flex: 1 }}>{notice}</Text>
+        </View>
+      ) : null}
       {methods.isLoading ? <Loading /> : null}
       {methods.data && mine.length === 0 ? <Empty>{t.paymentMethods.empty}</Empty> : null}
 
@@ -192,6 +222,7 @@ function IconField({ name, emoji, onChangeEmoji }: { name: string; emoji: string
 }
 
 const styles = StyleSheet.create({
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm, borderWidth: 1, borderRadius: radius.md, padding: space.md },
   brandTile: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.md },
   newCard: { borderRadius: radius.lg, padding: space.lg, gap: space.md },
   list: { borderRadius: radius.lg, overflow: 'hidden' },

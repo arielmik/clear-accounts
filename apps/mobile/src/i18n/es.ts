@@ -121,6 +121,15 @@ export const es = {
     mine: (n: number) => `Tus categorías (${n})`,
     archivedList: (n: number) => `Archivadas (${n})`,
     restore: 'Restaurar',
+    remove: 'Eliminar',
+    confirmRemove: (name: string) =>
+      `¿Eliminar "${name}"? Si ya la usaste en gastos, se archiva para no perder tu historial.`,
+    removed: (name: string) => `"${name}" se eliminó.`,
+    archivedBecause: (name: string, expenses: number, children: number) =>
+      `"${name}" quedó archivada para no perder tu historial: ${[
+        expenses ? `se usó en ${expenses} ${expenses === 1 ? 'gasto' : 'gastos'}` : '',
+        children ? `tiene ${children} ${children === 1 ? 'subcategoría' : 'subcategorías'}` : '',
+      ].filter(Boolean).join(' y ')}.`,
     save: 'Guardar',
     sharedNote: 'Tus categorías se usan en gastos personales y para recategorizar tu parte de gastos compartidos. En los gastos de grupo se usan las del sistema, para que todos las vean.',
   },
@@ -133,6 +142,10 @@ export const es = {
     system: 'Del sistema',
     mine: (n: number) => `Tus medios de pago (${n})`,
     archivedList: (n: number) => `Archivados (${n})`,
+    confirmRemove: (name: string) => `¿Eliminar "${name}"? Si ya lo usaste en gastos, se archiva para no perder tu historial.`,
+    removed: (name: string) => `"${name}" se eliminó.`,
+    archivedBecause: (name: string, expenses: number) =>
+      `"${name}" quedó archivado para no perder tu historial: se usó en ${expenses} ${expenses === 1 ? 'gasto' : 'gastos'}.`,
     note: 'Al cargar un gasto podés indicar cómo lo pagaste. Es opcional y privado: en los gastos de grupo, los demás no lo ven.',
   },
   profile: {
