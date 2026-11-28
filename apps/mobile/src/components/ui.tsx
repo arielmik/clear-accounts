@@ -173,15 +173,27 @@ export function PasswordInput(props: Omit<TextInputProps, 'secureTextEntry'>) {
   );
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
+export function Chip({
+  label,
+  selected,
+  onPress,
+  icon,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress: () => void;
+  /** Ícono antes del texto (ej. el logo de una tarjeta). */
+  icon?: ReactNode;
+}) {
   const theme = useTheme();
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
-      style={[styles.chip, { backgroundColor: selected ? theme.primary : theme.chip }]}
+      style={[styles.chip, { backgroundColor: selected ? theme.primary : theme.chip }, icon ? styles.chipWithIcon : null]}
     >
+      {icon}
       <Text style={{ color: selected ? theme.primaryText : theme.text, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
@@ -271,6 +283,7 @@ const styles = StyleSheet.create({
   buttonText: { fontSize: 16, fontWeight: '700' },
   input: { borderRadius: radius.md, borderWidth: 1.5, paddingHorizontal: space.md, paddingVertical: 12, fontSize: 16, minWidth: 0 },
   chip: { borderRadius: radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
+  chipWithIcon: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   segmented: { flexDirection: 'row', borderRadius: radius.md, padding: 3, gap: 2 },
   segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 11 },
   segmentOn: { shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 },

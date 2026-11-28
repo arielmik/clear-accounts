@@ -9,6 +9,10 @@ export interface ExpenseFormState {
   amountText: string;
   description: string;
   categoryId: string | null;
+  /** La categoría la puso la sugerencia automática (y de dónde salió); null si la eligió el usuario o no hay. */
+  categoryAuto: 'history' | 'keywords' | null;
+  /** El usuario tocó la categoría: la sugerencia automática ya no la cambia. */
+  categoryTouched: boolean;
   /** Medio de pago (opcional, privado de quien carga). null = sin especificar. */
   paymentMethodId: string | null;
   spentAt: string;
@@ -25,6 +29,8 @@ export function initialFormState(group: Group, myMemberId: string, today: string
     amountText: '',
     description: '',
     categoryId: null,
+    categoryAuto: null,
+    categoryTouched: false,
     paymentMethodId: null,
     spentAt: today,
     payerMemberId: myMemberId,
@@ -47,6 +53,9 @@ export function formStateFromExpense(expense: ExpenseRow, group: Group): Expense
     amountText: minorToInput(expense.amount_minor, expense.currency),
     description: expense.description,
     categoryId: expense.category_id,
+    // Al editar, la categoría guardada se respeta: no hay sugerencia automática.
+    categoryAuto: null,
+    categoryTouched: true,
     paymentMethodId: expense.my_payment_method_id ?? null,
     spentAt: expense.spent_at,
     payerMemberId: expense.expense_payers[0]?.member_id ?? '',

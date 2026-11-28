@@ -28,8 +28,11 @@ import { setExpenseReceipt } from '../lib/api';
 import { groupColorKey, groupColorValue } from '../lib/group-colors';
 import { pickReceipt, removeStoredImage, uploadReceipt } from '../lib/images';
 import { formatAmountTyping, formatMoney, parseAmount } from '../lib/money';
-import { paymentMethodEmoji, selectablePaymentMethods } from '../lib/payment-methods';
-import { useCategories, useExpense, useGroups, usePaymentMethods, useSaveExpense } from '../lib/queries';
+import { PaymentMethodIcon } from '../components/PaymentMethodIcon';
+import { selectablePaymentMethods } from '../lib/payment-methods';
+import { suggestCategory } from '../lib/category-suggest';
+import { categoryIndex } from '../lib/categories';
+import { useCategories, useCategoryHistory, useExpense, useGroups, usePaymentMethods, useSaveExpense } from '../lib/queries';
 import type { ExpenseRow, Group, Member, SplitType } from '../lib/types';
 
 const SPLIT_TYPES: SplitType[] = ['equal', 'exact', 'percent', 'shares'];
@@ -89,7 +92,7 @@ function NewExpense({ groupId: initialGroupId }: { groupId?: string | undefined 
 /** Ticket elegido en el formulario: el ya guardado o uno nuevo (uri local, se sube al guardar). */
 type ReceiptState = { path: string } | { uri: string } | null;
 
-type Carry = Pick<ExpenseFormState, 'amountText' | 'description' | 'categoryId' | 'paymentMethodId' | 'spentAt'> & { receipt?: ReceiptState };
+type Carry = Pick<ExpenseFormState, 'amountText' | 'description' | 'categoryId' | 'categoryAuto' | 'categoryTouched' | 'paymentMethodId' | 'spentAt'> & { receipt?: ReceiptState };
 
 function ExpenseForm({
   group,
@@ -165,6 +168,22 @@ function ExpenseForm({
     const c = categories.data.find((x) => x.id === form.categoryId);
     if (c?.owner_id) setForm((f) => ({ ...f, categoryId: null }));
   }, [isPersonal, form.categoryId, categories.data]);
+
+  // Categoría automática según la descripción (historial propio primero, después palabras clave).
+  // Solo mientras el usuario no la haya tocado; si la sugerencia desaparece, se quita la puesta.
+  const history = useCategoryHistory();
+  const changeDescription = (description: string) =>
+    setForm((f) => {
+      if (f.categoryTouched) return { ...f, description };
+      const s = suggestCategory(description, history.data ?? [], categories.data ?? [], { systemOnly: !isPersonal });
+      if (s) return { ...f, description, categoryId: s.categoryId, categoryAuto: s.source };
+      return f.categoryAuto ? { ...f, description, categoryId: null, categoryAuto: null } : { ...f, description };
+    });
+  const chooseCategory = (id: string | null) =>
+    setForm((f) => ({ ...f, categoryId: id, categoryAuto: null, categoryTouched: true }));
+  const autoCategoryName = form.categoryAuto && form.categoryId
+    ? categoryIndex(categories.data ?? []).byId.get(form.categoryId)?.name
+    : undefined;
 
   // "Cómo": solo si pagué yo (es MI medio de pago; si pagó otro, no aplica).
   const paymentMethods = usePaymentMethods();
@@ -268,6 +287,8 @@ function ExpenseForm({
                           amountText: form.amountText,
                           description: form.description,
                           categoryId: form.categoryId,
+                          categoryAuto: form.categoryAuto,
+                          categoryTouched: form.categoryTouched,
                           paymentMethodId: form.paymentMethodId,
                           spentAt: form.spentAt,
                           receipt,
@@ -332,7 +353,7 @@ function ExpenseForm({
                   ref={descriptionRef}
                   accessibilityLabel={t.expense.descriptionLabel}
                   value={form.description}
-                  onChangeText={(v) => set('description', v)}
+                  onChangeText={changeDescription}
                   placeholder={t.expense.descriptionPlaceholder}
                   placeholderTextColor="rgba(22,19,31,0.4)"
                   returnKeyType="done"
@@ -351,8 +372,17 @@ function ExpenseForm({
 
           {/* 3. Categoría (en grupos, solo las del sistema: las propias no las verían los demás) */}
           <View style={{ gap: space.sm, paddingTop: space.lg, paddingBottom: space.lg }}>
-            <Text style={[styles.sectionLabel, { color: theme.onGroup }]}>{t.expense.category}</Text>
-            <CategoryPicker value={form.categoryId} onChange={(id) => set('categoryId', id)} systemOnly={!isPersonal} variant="tiles" />
+            <Row style={{ paddingHorizontal: space.lg, gap: space.sm, flexWrap: 'wrap' }}>
+              <Text style={[styles.sectionLabel, { color: theme.onGroup, paddingHorizontal: 0 }]}>{t.expense.category}</Text>
+              {autoCategoryName ? (
+                <View style={styles.autoBadge}>
+                  <Text style={{ color: theme.onGroup, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+                    ✨ {autoCategoryName} · {form.categoryAuto === 'history' ? t.expense.autoFromHistory : t.expense.autoFromKeywords}
+                  </Text>
+                </View>
+              ) : null}
+            </Row>
+            <CategoryPicker value={form.categoryId} onChange={chooseCategory} systemOnly={!isPersonal} variant="tiles" />
           </View>
 
           {/* Panel inferior: quién, cómo y cuándo. */}
@@ -478,7 +508,8 @@ function ExpenseForm({
                   {methodOptions.map((m) => (
                     <Chip
                       key={m.id}
-                      label={`${paymentMethodEmoji(m)} ${m.name}`}
+                      label={m.name}
+                      icon={<PaymentMethodIcon method={m} size={16} />}
                       selected={form.paymentMethodId === m.id}
                       onPress={() => set('paymentMethodId', form.paymentMethodId === m.id ? null : m.id)}
                     />
@@ -600,6 +631,13 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     borderWidth: 2,
     backgroundColor: 'rgba(255,255,255,0.88)',
+  },
+  autoBadge: {
+    flexShrink: 1,
+    paddingVertical: 3,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.7)',
   },
   sectionLabel: {
     paddingHorizontal: space.lg,

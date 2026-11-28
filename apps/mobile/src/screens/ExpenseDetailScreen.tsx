@@ -1,18 +1,18 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Text, View } from 'react-native';
 import { MemberAvatar } from '../components/Avatar';
 import { CategoryPicker } from '../components/CategoryPicker';
 import { Money } from '../components/Money';
 import { fonts, space, useTheme } from '../components/theme';
 import { ReceiptThumb } from '../components/Receipt';
+import { PaymentMethodIcon } from '../components/PaymentMethodIcon';
 import { groupColorKey, groupColorValue } from '../lib/group-colors';
 import { formatMoney } from '../lib/money';
 import { Button, Card, Chip, ErrorState, Label, Loading, Row, Screen } from '../components/ui';
 import { t } from '../i18n';
 import { useUserId } from '../lib/auth';
 import { categoryEmoji, categoryIndex } from '../lib/categories';
-import { paymentMethodEmoji } from '../lib/payment-methods';
 import { confirm } from '../lib/confirm';
 import { setMyCategoryOverride } from '../lib/api';
 import { friendlyError } from '../lib/errors';
@@ -113,7 +113,7 @@ export default function ExpenseDetailScreen() {
       <Card>
         <DetailRow label={t.expense.date} value={date} />
         <DetailRow label={t.expense.category} value={category?.name ?? t.ledger.uncategorized} />
-        {method ? <DetailRow label={t.expense.paymentMethod} value={`${paymentMethodEmoji(method)} ${method.name}`} /> : null}
+        {method ? <DetailRow label={t.expense.paymentMethod} value={method.name} icon={<PaymentMethodIcon method={method} size={15} />} /> : null}
         <DetailRow label={t.expense.group} value={isPersonal ? t.common.personal : (g?.name ?? '…')} />
         {!isPersonal ? (
           <DetailRow
@@ -181,12 +181,15 @@ export default function ExpenseDetailScreen() {
   );
 }
 
-function DetailRow({ label, value }: { label: string; value: string }) {
+function DetailRow({ label, value, icon }: { label: string; value: string; icon?: ReactNode }) {
   const theme = useTheme();
   return (
     <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
       <Text style={{ color: theme.muted, fontSize: 15 }}>{label}</Text>
-      <Text style={{ color: theme.text, fontSize: 15, flex: 1, textAlign: 'right' }}>{value}</Text>
+      <Row style={{ flex: 1, justifyContent: 'flex-end', gap: 6 }}>
+        {icon}
+        <Text style={{ color: theme.text, fontSize: 15, flexShrink: 1, textAlign: 'right' }}>{value}</Text>
+      </Row>
     </Row>
   );
 }

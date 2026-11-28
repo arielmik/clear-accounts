@@ -10,6 +10,7 @@ export const keys = {
   expenses: (groupId: string) => ['expenses', groupId] as const,
   balances: (groupId?: string) => ['balances', groupId ?? 'all'] as const,
   ledger: (from: string, to: string) => ['ledger', from, to] as const,
+  categoryHistory: ['ledger', 'category-history'] as const,
   expense: (id: string) => ['expense', id] as const,
   profile: (userId: string) => ['profile', userId] as const,
   avatars: ['avatars'] as const,
@@ -23,6 +24,8 @@ export const useCategories = () =>
   useQuery({ queryKey: keys.categories, queryFn: api.fetchCategories, staleTime: 60 * 60 * 1000 });
 export const usePaymentMethods = () =>
   useQuery({ queryKey: keys.paymentMethods, queryFn: api.fetchPaymentMethods, staleTime: 60 * 60 * 1000 });
+export const useCategoryHistory = () =>
+  useQuery({ queryKey: keys.categoryHistory, queryFn: api.fetchCategoryHistory, staleTime: 5 * 60 * 1000 });
 export const useGroupExpenses = (groupId: string) =>
   useQuery({ queryKey: keys.expenses(groupId), queryFn: () => api.fetchGroupExpenses(groupId) });
 export const useBalances = (groupId?: string) =>
