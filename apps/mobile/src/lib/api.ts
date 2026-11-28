@@ -118,6 +118,22 @@ export async function fetchLedger(from: string, to: string): Promise<LedgerRow[]
   }));
 }
 
+/**
+ * Historial para sugerir categorías: mis últimos gastos con categoría (descripción y la
+ * categoría con la que los veo yo, incluida mi recategorización privada).
+ */
+export async function fetchCategoryHistory(): Promise<{ description: string; category_id: string | null }[]> {
+  return unwrap(
+    await supabase
+      .from('my_ledger')
+      .select('description, category_id')
+      .not('category_id', 'is', null)
+      .order('spent_at', { ascending: false })
+      .order('created_at', { ascending: false })
+      .limit(1000),
+  ) as { description: string; category_id: string | null }[];
+}
+
 export async function saveExpense(payload: SaveExpensePayload): Promise<string> {
   const id = unwrap(await supabase.rpc('save_expense', { payload })) as string;
   // Gasto nuevo: avisar por push al resto del grupo. Si falla, el gasto igual quedó guardado.

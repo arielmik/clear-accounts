@@ -242,6 +242,8 @@ export const es = {
     splitTypes: { equal: 'Iguales', exact: 'Montos', percent: '%', shares: 'Partes' },
     when: 'Cuándo',
     paymentMethod: 'Cómo',
+    autoFromHistory: 'como en gastos anteriores',
+    autoFromKeywords: 'según la descripción',
     paymentMethodOptional: 'opcional · solo lo ves vos',
     receipt: 'Ticket',
     receiptOpen: 'Ver el ticket',
