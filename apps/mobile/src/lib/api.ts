@@ -293,6 +293,19 @@ export async function updatePaymentMethod(id: string, patch: { name?: string; ic
   unwrap(await supabase.from('payment_methods').update(patch).eq('id', id));
 }
 
+/** Resultado de quitar una categoría o medio de pago propio. */
+export type RemoveResult = { result: 'deleted' } | { result: 'archived'; expenses: number; children: number };
+
+/** Elimina la categoría si nunca se usó; si no, la archiva (para no perder el historial). */
+export async function removeCategory(id: string): Promise<RemoveResult> {
+  return unwrap(await supabase.rpc('remove_category', { p_id: id })) as RemoveResult;
+}
+
+/** Elimina el medio de pago si nunca se usó; si no, lo archiva. */
+export async function removePaymentMethod(id: string): Promise<RemoveResult> {
+  return unwrap(await supabase.rpc('remove_payment_method', { p_id: id })) as RemoveResult;
+}
+
 /** Mi categoría privada para mi parte de un gasto compartido (null = la del grupo). */
 export async function fetchMyCategoryOverride(expenseId: string, userId: string): Promise<string | null> {
   const rows = unwrap(

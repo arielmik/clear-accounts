@@ -746,3 +746,60 @@ describe('medios de pago', () => {
     await expect(as(BETO, (tx) => tx.query('select save_expense($1)', [cenaCon(mine, id)]))).rejects.toThrow(/row-level security/);
   });
 });
+
+describe('quitar categorías y medios de pago propios', () => {
+  const remove = (user: string, fn: string, id: string) =>
+    as(user, async (tx) => (await tx.query<{ r: { result: string; expenses: number; children: number } }>(`select ${fn}($1) as r`, [id])).rows[0]!.r);
+  const exists = async (table: string, id: string) =>
+    (await db.query<{ archived_at: string | null }>(`select archived_at from ${table} where id = $1`, [id])).rows[0];
+  const personalExpense = async (extra: Record<string, unknown>) => {
+    const pg = await personalGroup(EVA);
+    const m = await memberId(pg, EVA);
+    return as(EVA, async (tx) =>
+      (await tx.query<{ id: string }>('select save_expense($1) as id', [{
+        group_id: pg, description: 'Algo', amount_minor: 100, currency: 'ARS',
+        payers: [{ member_id: m, amount_minor: 100 }], shares: [{ member_id: m, amount_minor: 100 }], ...extra,
+      }])).rows[0]!.id,
+    );
+  };
+  const newOwn = (table: string, name: string, parent?: string) =>
+    as(EVA, async (tx) =>
+      (await tx.query<{ id: string }>(
+        `insert into ${table} (owner_id, name${parent ? ', parent_id' : ''}) values ($1, $2${parent ? ', $3' : ''}) returning id`,
+        parent ? [EVA, name, parent] : [EVA, name],
+      )).rows[0]!.id,
+    );
+
+  it('sin uso se elimina; con gastos o subcategorías se archiva', async () => {
+    const unused = await newOwn('categories', 'Sin uso');
+    expect(await remove(EVA, 'remove_category', unused)).toEqual({ result: 'deleted' });
+    expect(await exists('categories', unused)).toBeUndefined();
+
+    const used = await newOwn('categories', 'Usada');
+    await personalExpense({ category_id: used });
+    expect(await remove(EVA, 'remove_category', used)).toEqual({ result: 'archived', expenses: 1, children: 0 });
+    expect((await exists('categories', used))!.archived_at).not.toBeNull();
+
+    const parent = await newOwn('categories', 'Madre');
+    await newOwn('categories', 'Hija', parent);
+    expect(await remove(EVA, 'remove_category', parent)).toEqual({ result: 'archived', expenses: 0, children: 1 });
+  });
+
+  it('medios de pago: igual, y un gasto eliminado no cuenta', async () => {
+    const unused = await newOwn('payment_methods', 'Sin uso');
+    expect(await remove(EVA, 'remove_payment_method', unused)).toEqual({ result: 'deleted' });
+
+    const used = await newOwn('payment_methods', 'Usado');
+    const exp = await personalExpense({ payment_method_id: used });
+    expect(await remove(EVA, 'remove_payment_method', used)).toEqual({ result: 'archived', expenses: 1, children: 0 });
+    await as(EVA, (tx) => tx.query('update expenses set deleted_at = now() where id = $1', [exp]));
+    expect(await remove(EVA, 'remove_payment_method', used)).toEqual({ result: 'deleted' });
+  });
+
+  it('no se puede quitar lo de otro ni lo del sistema', async () => {
+    const evas = await newOwn('payment_methods', 'De Eva');
+    await expect(remove(ANA, 'remove_payment_method', evas)).rejects.toThrow(/NOT_FOUND/);
+    const food = (await db.query<{ id: string }>(`select id from categories where system_key = 'food'`)).rows[0]!.id;
+    await expect(remove(EVA, 'remove_category', food)).rejects.toThrow(/NOT_FOUND/);
+  });
+});
