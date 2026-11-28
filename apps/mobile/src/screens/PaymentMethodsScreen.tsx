@@ -8,7 +8,8 @@ import { t } from '../i18n';
 import { createPaymentMethod, updatePaymentMethod } from '../lib/api';
 import { useUserId } from '../lib/auth';
 import { friendlyError } from '../lib/errors';
-import { paymentMethodEmoji } from '../lib/payment-methods';
+import { CardBrandIcon, PaymentMethodIcon } from '../components/PaymentMethodIcon';
+import { CARD_BRANDS, detectCardBrand, paymentMethodEmoji } from '../lib/payment-methods';
 import { useInvalidatePaymentMethods, usePaymentMethods, useRefreshAll } from '../lib/queries';
 import type { PaymentMethod } from '../lib/types';
 
@@ -64,12 +65,7 @@ export default function PaymentMethodsScreen() {
         {isEditing ? (
           <View style={{ padding: space.md, gap: space.sm }}>
             <Row>
-              <Input
-                style={styles.emojiInput}
-                value={editing.emoji}
-                onChangeText={(v) => setEditing({ ...editing, emoji: v })}
-                accessibilityLabel={t.categories.emoji}
-              />
+              <IconField name={editing.name} emoji={editing.emoji} onChangeEmoji={(v) => setEditing({ ...editing, emoji: v })} />
               <Input
                 style={{ flex: 1 }}
                 value={editing.name}
@@ -106,7 +102,7 @@ export default function PaymentMethodsScreen() {
               style={({ pressed }) => ({ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, opacity: pressed ? 0.6 : 1 })}
             >
               <View style={[styles.emojiTile, { backgroundColor: theme.bg, opacity: isArchived ? 0.5 : 1 }]}>
-                <Text style={{ fontSize: 20 }}>{paymentMethodEmoji(m)}</Text>
+                <PaymentMethodIcon method={m} size={20} />
               </View>
               <Text style={{ flex: 1, color: isArchived ? theme.muted : theme.text, fontSize: 15, fontWeight: '600' }} numberOfLines={1}>
                 {m.name}
@@ -136,7 +132,7 @@ export default function PaymentMethodsScreen() {
       <View style={[styles.newCard, { backgroundColor: theme.card }]}>
         <Text style={{ color: theme.text, fontFamily: fonts.displayBold, fontSize: 17 }}>{t.paymentMethods.new}</Text>
         <Row>
-          <Input style={styles.emojiInput} value={emoji} onChangeText={setEmoji} placeholder="💳" accessibilityLabel={t.categories.emoji} />
+          <IconField name={name} emoji={emoji} onChangeEmoji={setEmoji} />
           <Input
             style={{ flex: 1 }}
             value={name}
@@ -145,6 +141,9 @@ export default function PaymentMethodsScreen() {
             accessibilityLabel={t.categories.name}
           />
         </Row>
+        {detectCardBrand(name) ? (
+          <Text style={{ color: theme.muted, fontSize: 13 }}>{t.paymentMethods.brandDetected(CARD_BRANDS[detectCardBrand(name)!].label)}</Text>
+        ) : null}
         <Button title={t.categories.add} onPress={add} loading={busy && !editing} disabled={!name.trim()} />
       </View>
 
@@ -176,7 +175,24 @@ export default function PaymentMethodsScreen() {
   );
 }
 
+/**
+ * Ícono del medio de pago mientras se escribe: si el nombre menciona una marca
+ * (Visa, Mastercard, Amex…) se muestra su logo; si no, se puede elegir un emoji.
+ */
+function IconField({ name, emoji, onChangeEmoji }: { name: string; emoji: string; onChangeEmoji: (v: string) => void }) {
+  const theme = useTheme();
+  const brand = detectCardBrand(name);
+  if (brand)
+    return (
+      <View style={[styles.emojiInput, styles.brandTile, { backgroundColor: theme.bg, borderColor: theme.border }]}>
+        <CardBrandIcon brand={brand} size={26} />
+      </View>
+    );
+  return <Input style={styles.emojiInput} value={emoji} onChangeText={onChangeEmoji} placeholder="💳" accessibilityLabel={t.categories.emoji} />;
+}
+
 const styles = StyleSheet.create({
+  brandTile: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.md },
   newCard: { borderRadius: radius.lg, padding: space.lg, gap: space.md },
   list: { borderRadius: radius.lg, overflow: 'hidden' },
   emojiInput: { width: 56, textAlign: 'center', fontSize: 22, paddingHorizontal: 0 },

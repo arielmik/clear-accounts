@@ -12,7 +12,7 @@ import { categoryEmoji } from '../lib/categories';
 import { monthLabel, monthRange } from '../lib/dates';
 import { toLedgerEntries } from '../lib/ledger';
 import { compareByCategory, compareByPaymentMethod, filterLedger, type LedgerFilter, type LedgerKind } from '../lib/ledger-filters';
-import { paymentMethodEmoji } from '../lib/payment-methods';
+import { PaymentMethodIcon } from '../components/PaymentMethodIcon';
 import { useCategories, useLedger, usePaymentMethods, useRefreshAll } from '../lib/queries';
 
 /** Colores de las barras por categoría (los mismos que la tarjeta del mes en Inicio). */
@@ -82,10 +82,15 @@ export default function LedgerScreen() {
   const totals = useMemo(() => cashflowSummary(toLedgerEntries(visible)), [visible]);
   const categoryName = (key: string) => (key === 'none' ? t.ledger.uncategorized : (byId.get(key)?.name ?? '?'));
   const methodName = (key: string) => (key === 'none' ? t.ledger.unspecifiedMethod : (methodsById.get(key)?.name ?? '?'));
-  const barLabel = (key: string) =>
-    chart === 'category'
-      ? `${key === 'none' ? '🏷️' : categoryEmoji(byId.get(key))}  ${categoryName(key)}`
-      : `${key === 'none' ? '❔' : paymentMethodEmoji(methodsById.get(key))}  ${methodName(key)}`;
+  const barName = (key: string) => (chart === 'category' ? categoryName(key) : methodName(key));
+  const barIcon = (key: string) =>
+    chart === 'category' ? (
+      <Text style={{ fontSize: 14 }}>{key === 'none' ? '🏷️' : categoryEmoji(byId.get(key))}</Text>
+    ) : key === 'none' ? (
+      <Text style={{ fontSize: 14 }}>❔</Text>
+    ) : (
+      <PaymentMethodIcon method={methodsById.get(key)} size={14} />
+    );
   const filterName = effective.rootCategoryId
     ? categoryName(effective.rootCategoryId)
     : effective.paymentMethodId
@@ -163,9 +168,12 @@ export default function LedgerScreen() {
                       style={{ gap: 5, opacity: dimmed ? 0.35 : 1 }}
                     >
                       <Row style={{ justifyContent: 'space-between' }}>
-                        <Text style={{ color: theme.text, fontWeight: selected ? '800' : '600', fontSize: 14, flexShrink: 1 }} numberOfLines={1}>
-                          {barLabel(c.key)}
-                        </Text>
+                        <Row style={{ gap: space.sm, flexShrink: 1 }}>
+                          {barIcon(c.key)}
+                          <Text style={{ color: theme.text, fontWeight: selected ? '800' : '600', fontSize: 14, flexShrink: 1 }} numberOfLines={1}>
+                            {barName(c.key)}
+                          </Text>
+                        </Row>
                         <Row style={{ gap: space.sm }}>
                           <Change pct={c.changePct} isNew={c.previous === 0} compact />
                           <Money minor={c.current} currency={currency} style={{ fontWeight: '800' }} />

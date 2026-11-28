@@ -28,7 +28,8 @@ import { setExpenseReceipt } from '../lib/api';
 import { groupColorKey, groupColorValue } from '../lib/group-colors';
 import { pickReceipt, removeStoredImage, uploadReceipt } from '../lib/images';
 import { formatAmountTyping, formatMoney, parseAmount } from '../lib/money';
-import { paymentMethodEmoji, selectablePaymentMethods } from '../lib/payment-methods';
+import { PaymentMethodIcon } from '../components/PaymentMethodIcon';
+import { selectablePaymentMethods } from '../lib/payment-methods';
 import { useCategories, useExpense, useGroups, usePaymentMethods, useSaveExpense } from '../lib/queries';
 import type { ExpenseRow, Group, Member, SplitType } from '../lib/types';
 
@@ -478,7 +479,8 @@ function ExpenseForm({
                   {methodOptions.map((m) => (
                     <Chip
                       key={m.id}
-                      label={`${paymentMethodEmoji(m)} ${m.name}`}
+                      label={m.name}
+                      icon={<PaymentMethodIcon method={m} size={16} />}
                       selected={form.paymentMethodId === m.id}
                       onPress={() => set('paymentMethodId', form.paymentMethodId === m.id ? null : m.id)}
                     />

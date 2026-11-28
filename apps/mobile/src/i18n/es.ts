@@ -129,6 +129,7 @@ export const es = {
     empty: 'Todavía no creaste medios de pago. Los del sistema (efectivo, débito, crédito…) siempre están disponibles.',
     new: 'Nuevo medio de pago',
     namePlaceholder: 'Ej: Visa Banco Nación',
+    brandDetected: (brand: string) => `Se usa el logo de ${brand} porque el nombre lo menciona.`,
     system: 'Del sistema',
     mine: (n: number) => `Tus medios de pago (${n})`,
     archivedList: (n: number) => `Archivados (${n})`,
