@@ -14,6 +14,7 @@ import { groupColorKey, groupColorValue } from '../lib/group-colors';
 import { monthSummary, myGroupBalances, type MonthSummary } from '../lib/home';
 import { formatMoney } from '../lib/money';
 import { useBalances, useCategories, useGroups, useLedger, useProfile, useRefreshAll } from '../lib/queries';
+import { openGroup } from '../lib/nav';
 import type { Category, Group } from '../lib/types';
 
 /** Colores de los tramos de la barra de categorías (el último, gris, es "Otros"). */
@@ -308,7 +309,7 @@ function GroupTile({ group, balance, theme }: { group: Group; balance: number; t
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={() => router.push(`/groups/${group.id}`)}
+      onPress={() => openGroup(group.id)}
       style={({ pressed }) => ({
         width: '48.5%',
         flexGrow: 1,

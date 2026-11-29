@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { MemberAvatar } from '../components/Avatar';
@@ -10,6 +10,7 @@ import { t } from '../i18n';
 import { useUserId } from '../lib/auth';
 import { myDebts, totalsByCurrency } from '../lib/debts';
 import { useBalances, useGroups, useRefreshAll } from '../lib/queries';
+import { openGroup } from '../lib/nav';
 
 /** Detalle de "Te deben" (mode=owed) o "Debés" (mode=owe), persona por persona. */
 export default function DebtsScreen() {
@@ -52,7 +53,7 @@ export default function DebtsScreen() {
         <Pressable
           key={`${d.groupId}-${d.memberId}-${d.currency}`}
           accessibilityRole="button"
-          onPress={() => router.push(`/groups/${d.groupId}`)}
+          onPress={() => openGroup(d.groupId)}
           style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
         >
           <Card>

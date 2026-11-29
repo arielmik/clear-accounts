@@ -1,5 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
+import { openGroup } from '../../lib/nav';
 import { useEffect, useState } from 'react';
 import { AuthForm } from '../../components/AuthForm';
 import { Body, Loading, Screen } from '../../components/ui';
@@ -19,7 +20,7 @@ export default function Join() {
     acceptInvite(token)
       .then(async (groupId) => {
         await qc.invalidateQueries({ queryKey: ['groups'] });
-        router.replace(`/groups/${groupId}`);
+        openGroup(groupId, 'replace');
       })
       .catch(() => setError(t.join.invalid));
   }, [session, token, qc]);

@@ -1,10 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
 import { supabase } from './supabase';
+import { openGroupExpense } from './nav';
 
 // Notificaciones push ("Ana agregó un gasto en Casa").
 // El token del dispositivo se guarda en Supabase (register_push_token) y la Edge Function
@@ -110,7 +110,7 @@ export function usePushSetup(signedIn: boolean) {
     if (!signedIn || !response) return;
     const expenseId = response.notification.request.content.data?.expenseId;
     if (typeof expenseId === 'string') {
-      router.push(`/groups/expense/${expenseId}`);
+      openGroupExpense(expenseId);
       Notifications.clearLastNotificationResponseAsync?.();
     }
   }, [signedIn, response]);
