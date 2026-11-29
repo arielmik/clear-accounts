@@ -8,6 +8,7 @@ import { t } from '../i18n';
 import { createGroup, setGroupColor } from '../lib/api';
 import { freeGroupColor, groupColorKey, type GroupColor } from '../lib/group-colors';
 import { useGroups, useInvalidateGroups } from '../lib/queries';
+import { openGroup } from '../lib/nav';
 
 const KINDS = ['home', 'trip', 'couple', 'other'] as const;
 const CURRENCIES = ['ARS', 'USD', 'EUR', 'BRL', 'UYU', 'CLP'];
@@ -37,7 +38,7 @@ export default function NewGroup() {
       await setGroupColor(id, color);
       await invalidate();
       router.back();
-      router.push(`/groups/${id}`);
+      openGroup(id);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
       setSaving(false);
