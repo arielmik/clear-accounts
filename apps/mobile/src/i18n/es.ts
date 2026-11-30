@@ -286,7 +286,7 @@ export const es = {
     yourShareIn: (group: string) => `${group} · tu parte`,
     split: (personal: string, shared: string) => `Personales ${personal} · Tu parte en grupos ${shared}`,
     youPaidTotal: (amount: string) => `Pagaste ${amount}`,
-    newThisMonth: 'nuevo',
+    newThisMonth: 'nuevo este mes',
     filteredBy: (name: string) => `Filtrando: ${name} ✕`,
     noResults: 'No hay gastos que coincidan.',
     byCategory: 'Por categoría',

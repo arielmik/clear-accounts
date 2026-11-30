@@ -133,6 +133,8 @@ export default function LedgerScreen() {
         const split = sharedVsPersonal(currency);
         const max = cmp.categories[0]?.current || 1;
         const visibleCats = cmp.categories.filter((c) => c.current > 0);
+        // Sin gastos el mes anterior (con los mismos filtros) no hay contra qué comparar: ninguna barra es "nueva".
+        const hasHistory = cmp.total.previous > 0;
         return (
           <View key={currency} style={{ gap: space.md }}>
             <View style={{ gap: 2 }}>
@@ -175,7 +177,7 @@ export default function LedgerScreen() {
                           </Text>
                         </Row>
                         <Row style={{ gap: space.sm }}>
-                          <Change pct={c.changePct} isNew={c.previous === 0} compact />
+                          <Change pct={c.changePct} isNew={c.previous === 0 && hasHistory} compact />
                           <Money minor={c.current} currency={currency} style={{ fontWeight: '800' }} />
                         </Row>
                       </Row>
