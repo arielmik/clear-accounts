@@ -3,7 +3,7 @@
  * los links web). La página abre la app con el esquema propio y, si no está
  * instalada, ofrece descargarla. Ver web/invite/ en la raíz del repositorio.
  */
-export const INVITE_BASE_URL = 'https://clear-accounts-invite.netlify.app';
+export const INVITE_BASE_URL = 'https://clear-accounts-invite.arimik.workers.dev';
 
 export function inviteLink(token: string, base: string = INVITE_BASE_URL): string {
   return `${base.replace(/\/+$/, '')}/j/${encodeURIComponent(token)}`;

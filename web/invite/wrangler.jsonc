@@ -1,0 +1,16 @@
+// Página de invitaciones: archivos estáticos de public/ + un Worker mínimo (src/index.js)
+// que sirve join.html en /j/<token>. Publicar: npx wrangler deploy (desde web/invite)
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "clear-accounts-invite",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-13",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none"
+  }
+}

@@ -35,7 +35,7 @@ function render(matrix: boolean[][], scale = 6, quiet = 4) {
 
 describe('código QR', () => {
   it.each([
-    'https://clear-accounts-invite.netlify.app/j/0f3a9c2b7d1e4f5a8b6c9d0e1f2a3b4c',
+    'https://clear-accounts-invite.arimik.workers.dev/j/0f3a9c2b7d1e4f5a8b6c9d0e1f2a3b4c',
     'https://ejemplo.app/j/x',
   ])('un lector real decodifica exactamente el link (%s)', (link) => {
     const { data, size } = render(qrMatrix(link));
