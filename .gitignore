@@ -7,8 +7,8 @@ coverage/
 .expo/
 .DS_Store
 
-# Netlify CLI
-.netlify/
+# Wrangler (Cloudflare)
+.wrangler/
 
-# APK de la página de invitación (se publica en Netlify, no va al repo)
+# APKs: se publican en las releases de GitHub, no van al repo
 *.apk

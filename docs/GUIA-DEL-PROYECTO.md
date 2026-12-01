@@ -81,7 +81,7 @@ flowchart LR
         UPD["EAS Update<br/>actualizaciones OTA"]
     end
 
-    NET["☁️ Netlify<br/>página de invitaciones"]
+    NET["☁️ Cloudflare Workers<br/>página de invitaciones"]
     GH["🐙 GitHub<br/>código + CI"]
 
     APP -- "login" --> AUTH
@@ -100,7 +100,7 @@ En palabras:
 - **La app** corre en el celular. Muestra pantallas y le pide datos a Supabase.
 - **Supabase** es el "servidor": guarda los datos en una base Postgres, maneja usuarios, avisa cambios en tiempo real y guarda imágenes. **No hay un servidor propio escrito por nosotros**: la lógica que tiene que ser segura vive *dentro* de la base de datos (reglas y funciones SQL).
 - **Expo/EAS** compila la app y distribuye actualizaciones.
-- **Netlify** sirve una página web mínima para que los links de invitación abran la app.
+- **Cloudflare Workers** sirve una página web mínima para que los links de invitación abran la app. El APK se descarga de las releases de GitHub.
 - **GitHub** guarda el código, su historia, y corre los tests automáticamente en cada cambio.
 
 ---
@@ -176,7 +176,7 @@ Supabase es un "backend como servicio": te da una base de datos Postgres con tod
 | **EAS Build** | Servicio de Expo que compila la app en la nube. | Genera el APK de Android (`npm run build:android`). |
 | **EAS Update** | Envía cambios de JavaScript a apps ya instaladas ("over the air", OTA). | `npm run publish`: el celular baja el código nuevo al abrir la app. |
 | **Fingerprint / runtime** | Una "huella" calculada a partir de la parte nativa de la app. | Decide si un update OTA es compatible con el APK instalado. Si cambia la huella, hace falta un APK nuevo. |
-| **Netlify** | Hosting de sitios estáticos. | Sirve `web/invite/`: el link `https://…/j/<token>` abre la app o lleva a la descarga. |
+| **Cloudflare Workers** | Hosting en la red de Cloudflare (acá, solo archivos estáticos). | Sirve `web/invite/public/`: el link `https://…/j/<token>` abre la app o lleva a la descarga. |
 
 ### 3.7 Versionado
 
@@ -329,11 +329,11 @@ Las **migraciones** son la historia de la base de datos:
 
 | Archivo | Qué es |
 |---|---|
-| `index.html` | Portada del sitio. |
-| `join.html` | Recibe `/j/<token>`: en Android intenta abrir la app; si no está instalada, ofrece descargar el APK. |
-| `_redirects` | Le dice a Netlify que `/j/*` sirva `join.html`. |
-| `_headers` | Cabeceras de seguridad (no indexar, no filtrar el token). |
-| `netlify.toml` | Configuración de Netlify (sitio estático, sin compilación). |
+| `public/index.html` | Portada del sitio. |
+| `public/join.html` | Recibe `/j/<token>`: en Android intenta abrir la app; si no está instalada, ofrece descargar el APK. |
+| `public/_redirects` | Hace que `/j/*` sirva `join.html` y que `/clear-accounts.apk` redirija a la última release de GitHub. |
+| `public/_headers` | Cabeceras de seguridad (no indexar, no filtrar el token). |
+| `wrangler.jsonc` | Configuración del Worker de Cloudflare (solo archivos estáticos, sin compilación). |
 
 ---
 
