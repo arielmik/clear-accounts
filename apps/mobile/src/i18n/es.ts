@@ -95,6 +95,7 @@ export const es = {
     owes: (amount: string) => `queda debiendo ${amount}`,
     owed: (amount: string) => `queda con ${amount} a favor`,
     save: 'Registrar pago',
+    currency: 'Moneda',
   },
   invite: {
     title: 'Invitar al grupo',
@@ -148,6 +149,14 @@ export const es = {
       `"${name}" quedó archivado para no perder tu historial: se usó en ${expenses} ${expenses === 1 ? 'gasto' : 'gastos'}.`,
     note: 'Al cargar un gasto podés indicar cómo lo pagaste. Es opcional y privado: en los gastos de grupo, los demás no lo ven.',
   },
+  currency: {
+    title: 'Moneda',
+    search: 'Buscar por nombre o código (peso, USD…)',
+    frequent: 'Frecuentes',
+    all: 'Todas las monedas',
+    noResults: 'No encontramos esa moneda.',
+    change: 'Cambiar moneda',
+  },
   profile: {
     account: 'Cuenta',
     preferences: 'Preferencias',
@@ -172,6 +181,9 @@ export const es = {
     notifications: 'Notificaciones',
     notifyExpenses: 'Avisarme cuando alguien carga un gasto en mis grupos',
     notificationsDenied: 'Las notificaciones están bloqueadas. Activalas desde los ajustes del celular.',
+    currency: 'Mi moneda',
+    currencyHint: 'Es la de tus gastos personales y la que se propone al crear un grupo. Lo ya cargado no cambia.',
+    currencySaved: (code: string) => `Listo: tu moneda ahora es ${code}.`,
   },
   groups: {
     title: 'Grupos',
@@ -180,6 +192,7 @@ export const es = {
     name: 'Nombre del grupo',
     kind: 'Tipo',
     currency: 'Moneda',
+    currencyHint: 'La que se propone al cargar un gasto. Cada gasto puede tener otra; lo ya cargado no cambia.',
     kinds: { home: 'Casa', trip: 'Viaje', couple: 'Pareja', other: 'Otro' },
     color: 'Color',
     colorHint: 'El color lo ven todos los miembros del grupo.',

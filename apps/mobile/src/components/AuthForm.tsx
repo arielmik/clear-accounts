@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { supabase } from '../lib/supabase';
 import { space, useTheme } from './theme';
 import { Body, Button, Input, PasswordInput } from './ui';
+import { deviceCurrency } from '../lib/currencies';
 
 type Mode = 'signIn' | 'signUp' | 'forgot' | 'reset';
 
@@ -35,7 +36,8 @@ export function AuthForm() {
         : await supabase.auth.signUp({
             email: email.trim(),
             password,
-            options: { data: { display_name: name.trim() } },
+            // La moneda del país del dispositivo: la del perfil y del grupo Personal (se cambia en Perfil).
+            options: { data: { display_name: name.trim(), default_currency: deviceCurrency() } },
           });
     setLoading(false);
     if (error) setMessage({ kind: 'error', text: error.message });

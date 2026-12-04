@@ -41,7 +41,7 @@ describe('monthSummary', () => {
 });
 
 describe('myGroupBalances', () => {
-  it('toma el saldo del usuario en la moneda del grupo e ignora el personal', () => {
+  it('toma los saldos del usuario en todas las monedas (la del grupo primero) e ignora el personal', () => {
     const groups = [
       { id: 'a', kind: 'home', currency: 'ARS', group_members: [{ id: 'm1', user_id: 'u' }] },
       { id: 'p', kind: 'personal', currency: 'ARS', group_members: [{ id: 'm2', user_id: 'u' }] },
@@ -51,7 +51,23 @@ describe('myGroupBalances', () => {
       { group_id: 'a', member_id: 'm1', currency: 'USD', balance_minor: 7 },
       { group_id: 'a', member_id: 'otro', currency: 'ARS', balance_minor: -300 },
     ];
-    expect([...myGroupBalances(groups, balances, 'u')]).toEqual([['a', 300]]);
+    expect([...myGroupBalances(groups, balances, 'u')]).toEqual([
+      ['a', [{ currency: 'ARS', minor: 300 }, { currency: 'USD', minor: 7 }]],
+    ]);
+  });
+
+  it('sin deudas queda vacío; con deuda solo en otra moneda, aparece esa', () => {
+    const groups = [
+      { id: 'a', kind: 'home', currency: 'ARS', group_members: [{ id: 'm1', user_id: 'u' }] },
+      { id: 'b', kind: 'trip', currency: 'ARS', group_members: [{ id: 'm3', user_id: 'u' }] },
+    ] as unknown as Group[];
+    const balances = [
+      { group_id: 'a', member_id: 'm1', currency: 'ARS', balance_minor: 0 },
+      { group_id: 'b', member_id: 'm3', currency: 'ARS', balance_minor: 0 },
+      { group_id: 'b', member_id: 'm3', currency: 'EUR', balance_minor: -50 },
+    ];
+    expect(myGroupBalances(groups, balances, 'u').get('a')).toEqual([]);
+    expect(myGroupBalances(groups, balances, 'u').get('b')).toEqual([{ currency: 'EUR', minor: -50 }]);
   });
 });
 

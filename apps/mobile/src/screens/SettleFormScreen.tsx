@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 import { fonts, space, useTheme } from '../components/theme';
 import { Button, Card, Chip, ChipRow, ErrorState, Label, Loading, Row, Screen } from '../components/ui';
@@ -8,25 +8,32 @@ import { useUserId } from '../lib/auth';
 import { friendlyError } from '../lib/errors';
 import { formatAmountTyping, formatMoney, minorToInput, parseAmount } from '../lib/money';
 import { useBalances, useCreateSettlement, useGroup } from '../lib/queries';
-import { balanceAfterPayment } from '../lib/settle';
+import { balanceAfterPayment, initialSettleCurrency, settleCurrencies } from '../lib/settle';
 
 /**
  * Registrar un pago entre dos miembros. El monto viene sugerido pero es editable:
  * si se paga menos sigue habiendo deuda; si se paga de más, el que pagó pasa a tener saldo a favor.
  */
 export default function SettleFormScreen() {
-  const params = useLocalSearchParams<{ groupId: string; from?: string; to?: string; amount?: string }>();
+  const params = useLocalSearchParams<{ groupId: string; from?: string; to?: string; amount?: string; currency?: string }>();
   const theme = useTheme();
   const userId = useUserId();
   const group = useGroup(params.groupId);
   const balances = useBalances(params.groupId);
   const settle = useCreateSettlement();
 
-  const currency = group.data?.currency ?? 'ARS';
-  const suggested = params.amount ? Number(params.amount) : 0;
+  // Cada moneda se salda por separado: el pago va en una de las monedas con deudas del grupo.
+  const groupCurrency = group.data?.currency ?? 'ARS';
+  const [pickedCurrency, setPickedCurrency] = useState<string | null>(null);
+  const currency = pickedCurrency ?? initialSettleCurrency(balances.data ?? [], groupCurrency, params.currency);
+  const baseOptions = settleCurrencies(balances.data ?? [], groupCurrency);
+  const currencyOptions = baseOptions.includes(currency) ? baseOptions : [...baseOptions, currency];
+  // El monto sugerido corresponde a la moneda con la que se abrió la pantalla.
+  const suggestedCurrency = params.currency ?? groupCurrency;
+  const suggested = params.amount && currency === suggestedCurrency ? Number(params.amount) : 0;
   const [from, setFrom] = useState(params.from ?? '');
   const [to, setTo] = useState(params.to ?? '');
-  const [amountText, setAmountText] = useState(suggested ? minorToInput(suggested, currency) : '');
+  const [amountText, setAmountText] = useState(params.amount ? minorToInput(Number(params.amount), suggestedCurrency) : '');
   const [error, setError] = useState<string | null>(null);
 
   const members = (group.data?.group_members ?? []).filter((m) => m.left_at === null);
@@ -36,12 +43,13 @@ export default function SettleFormScreen() {
   };
   const amount = parseAmount(amountText, currency);
 
-  const preview = useMemo(() => {
+  // Sin useMemo: el React Compiler ya memoiza, y la moneda se calcula en cada render.
+  const preview = (() => {
     if (!from || !to || !amount) return null;
     const map: Record<string, number> = {};
     for (const b of balances.data ?? []) if (b.currency === currency) map[b.member_id] = b.balance_minor;
     return balanceAfterPayment(map, from, to, amount);
-  }, [balances.data, from, to, amount, currency]);
+  })();
 
   const describe = (minor: number) =>
     minor === 0
@@ -93,6 +101,26 @@ export default function SettleFormScreen() {
             <Chip key={m.id} label={nameOf(m.id)} selected={to === m.id} onPress={() => setTo(m.id)} />
           ))}
       </ChipRow>
+
+      {currencyOptions.length > 1 ? (
+        <>
+          <Label>{t.settle.currency}</Label>
+          <ChipRow>
+            {currencyOptions.map((c) => (
+              <Chip
+                key={c}
+                label={c}
+                selected={currency === c}
+                onPress={() => {
+                  if (c === currency) return;
+                  setPickedCurrency(c);
+                  setAmountText('');
+                }}
+              />
+            ))}
+          </ChipRow>
+        </>
+      ) : null}
 
       <View style={{ alignItems: 'center', marginTop: space.md }}>
         <Text style={{ color: theme.muted, fontSize: 14, fontWeight: '600' }}>{currency}</Text>

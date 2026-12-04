@@ -12,6 +12,7 @@ import { categoryEmoji, categoryIndex } from '../lib/categories';
 import { t } from '../i18n';
 import { groupActivity } from '../lib/activity';
 import { addGuestMember, deleteGroup, removeMember, renameMember, setGroupImage } from '../lib/api';
+import { CurrencyField } from '../components/CurrencyPicker';
 import { GroupColorPicker } from '../components/GroupColorPicker';
 import { groupColorKey, groupColorValue, type GroupColor } from '../lib/group-colors';
 import { useUserId } from '../lib/auth';
@@ -29,6 +30,7 @@ import {
   useInvalidateGroups,
   useRefreshAll,
   useSetGroupColor,
+  useSetGroupCurrency,
   useSettlements,
 } from '../lib/queries';
 import type { Member, SettlementRow } from '../lib/types';
@@ -51,6 +53,8 @@ export default function GroupDetailScreen() {
   const [imageError, setImageError] = useState<string | null>(null);
   const invalidateGroups = useInvalidateGroups();
   const setColor = useSetGroupColor();
+  const setCurrency = useSetGroupCurrency();
+  const [currencyError, setCurrencyError] = useState<string | null>(null);
   const refreshAll = useRefreshAll();
   const [section, setSection] = useState<Section>('expenses');
   const [guestName, setGuestName] = useState('');
@@ -121,7 +125,7 @@ export default function GroupDetailScreen() {
     router.push({
       pathname: '/settle-form',
       params: tr
-        ? { groupId: g.id, from: tr.fromMemberId, to: tr.toMemberId, amount: String(tr.amountMinor) }
+        ? { groupId: g.id, from: tr.fromMemberId, to: tr.toMemberId, amount: String(tr.amountMinor), currency: tr.currency }
         : { groupId: g.id, from: me?.id ?? '' },
     });
   }
@@ -395,6 +399,22 @@ export default function GroupDetailScreen() {
               <Label>{t.groups.color}</Label>
               <GroupColorPicker value={groupColorKey(g)} onChange={changeColor} />
               <Text style={{ color: theme.muted, fontSize: 13 }}>{t.groups.colorHint}</Text>
+            </View>
+          ) : null}
+          {g.kind !== 'personal' ? (
+            <View style={{ gap: space.sm }}>
+              <Label>{t.groups.currency}</Label>
+              <CurrencyField
+                value={g.currency}
+                disabled={setCurrency.isPending}
+                onChange={(currency) => {
+                  setCurrencyError(null);
+                  if (currency !== g.currency)
+                    setCurrency.mutate({ groupId: g.id, currency }, { onError: (e) => setCurrencyError(friendlyError(e)) });
+                }}
+              />
+              <Text style={{ color: theme.muted, fontSize: 13 }}>{t.groups.currencyHint}</Text>
+              {currencyError ? <Text style={{ color: theme.negative }}>{currencyError}</Text> : null}
             </View>
           ) : null}
           <Card>

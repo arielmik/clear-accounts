@@ -62,20 +62,34 @@ export function monthSummary(
   return out.sort((a, b) => b.totalMinor - a.totalMinor);
 }
 
-/** Saldo del usuario en cada grupo compartido (en la moneda del grupo). */
+export interface CurrencyBalance {
+  currency: string;
+  minor: number;
+}
+
+/**
+ * Saldos del usuario en cada grupo compartido, uno por moneda (sin los que están en cero).
+ * La moneda del grupo va primero; las demás, por código. Un grupo sin deudas queda con lista vacía.
+ */
 export function myGroupBalances(
   groups: readonly Group[],
   balances: readonly BalanceRow[],
   userId: string,
-): Map<string, number> {
-  const out = new Map<string, number>();
+): Map<string, CurrencyBalance[]> {
+  const out = new Map<string, CurrencyBalance[]>();
   for (const g of groups) {
     if (g.kind === 'personal') continue;
     const me = g.group_members.find((m) => m.user_id === userId);
-    const total = balances
-      .filter((b) => b.group_id === g.id && b.member_id === me?.id && b.currency === g.currency)
-      .reduce((a, b) => a + b.balance_minor, 0);
-    out.set(g.id, total);
+    const byCurrency = new Map<string, number>();
+    for (const b of balances) {
+      if (b.group_id !== g.id || b.member_id !== me?.id) continue;
+      byCurrency.set(b.currency, (byCurrency.get(b.currency) ?? 0) + b.balance_minor);
+    }
+    const list = [...byCurrency]
+      .filter(([, minor]) => minor !== 0)
+      .map(([currency, minor]) => ({ currency, minor }))
+      .sort((a, b) => (a.currency === g.currency ? -1 : b.currency === g.currency ? 1 : a.currency.localeCompare(b.currency)));
+    out.set(g.id, list);
   }
   return out;
 }

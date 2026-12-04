@@ -803,3 +803,84 @@ describe('quitar categorías y medios de pago propios', () => {
     await expect(remove(EVA, 'remove_category', food)).rejects.toThrow(/NOT_FOUND/);
   });
 });
+
+describe('varias monedas', () => {
+  const FRAN = '00000000-0000-0000-0000-00000000000f';
+  const GABI = '00000000-0000-0000-0000-000000000010';
+  let groupId: string;
+  let franM: string;
+  let gabiM: string;
+
+  const currencyOf = async (table: 'groups' | 'profiles', id: string) =>
+    (await db.query<{ c: string }>(`select ${table === 'groups' ? 'currency' : 'default_currency'} as c from ${table} where id = $1`, [id])).rows[0]!.c;
+
+  beforeAll(async () => {
+    await db.query(
+      `insert into auth.users (id, email, raw_user_meta_data) values
+       ($1, 'fran@example.com', '{"display_name":"Fran","default_currency":"MXN"}'),
+       ($2, 'gabi@example.com', '{"display_name":"Gabi","default_currency":"no-es-moneda"}')`,
+      [FRAN, GABI],
+    );
+    groupId = await as(FRAN, async (tx) => (await tx.query<{ id: string }>(`select create_group('Casa', 'home', 'MXN') as id`)).rows[0]!.id);
+    const token = await as(FRAN, async (tx) =>
+      (await tx.query<{ token: string }>(`insert into group_invites (group_id, created_by) values ($1, $2) returning token`, [groupId, FRAN])).rows[0]!.token,
+    );
+    await as(GABI, (tx) => tx.query('select accept_invite($1)', [token]));
+    franM = await memberId(groupId, FRAN);
+    gabiM = await memberId(groupId, GABI);
+  });
+
+  it('la cuenta nueva arranca con la moneda que manda la app (o ARS si no es válida)', async () => {
+    expect(await currencyOf('profiles', FRAN)).toBe('MXN');
+    expect(await currencyOf('groups', await personalGroup(FRAN))).toBe('MXN');
+    expect(await currencyOf('profiles', GABI)).toBe('ARS');
+    expect(await currencyOf('groups', await personalGroup(GABI))).toBe('ARS');
+  });
+
+  it('cambiar la moneda del perfil cambia la del grupo Personal', async () => {
+    await as(GABI, (tx) => tx.query(`select set_my_currency('PEN')`));
+    expect(await currencyOf('profiles', GABI)).toBe('PEN');
+    expect(await currencyOf('groups', await personalGroup(GABI))).toBe('PEN');
+    await expect(as(GABI, (tx) => tx.query(`select set_my_currency('pen')`))).rejects.toThrow(/INVALID_CURRENCY/);
+  });
+
+  it('cualquier miembro cambia la moneda del grupo; un no-miembro y el grupo Personal, no', async () => {
+    await as(GABI, (tx) => tx.query(`select set_group_currency($1, 'USD')`, [groupId]));
+    expect(await currencyOf('groups', groupId)).toBe('USD');
+    await expect(as(EVA, (tx) => tx.query(`select set_group_currency($1, 'EUR')`, [groupId]))).rejects.toThrow(/NOT_A_MEMBER/);
+    const personal = await personalGroup(GABI);
+    await expect(as(GABI, (tx) => tx.query(`select set_group_currency($1, 'EUR')`, [personal]))).rejects.toThrow(/PERSONAL_GROUP_FOLLOWS_PROFILE/);
+    await expect(as(GABI, (tx) => tx.query(`select set_group_currency($1, 'usd')`, [groupId]))).rejects.toThrow(/INVALID_CURRENCY/);
+  });
+
+  it('cada gasto lleva su moneda y los saldos quedan separados por moneda', async () => {
+    const expense = (currency: string, amount: number) =>
+      as(FRAN, (tx) =>
+        tx.query('select save_expense($1)', [
+          {
+            group_id: groupId,
+            description: `Gasto en ${currency}`,
+            amount_minor: amount,
+            currency,
+            split_type: 'equal',
+            payers: [{ member_id: franM, amount_minor: amount }],
+            shares: [
+              { member_id: franM, amount_minor: amount / 2 },
+              { member_id: gabiM, amount_minor: amount / 2 },
+            ],
+          },
+        ]),
+      );
+    await expense('MXN', 10000);
+    await expense('JPY', 4000);
+    const r = await db.query<{ currency: string; balance_minor: string }>(
+      `select currency, balance_minor from group_balances where group_id = $1 and member_id = $2 order by currency`,
+      [groupId, gabiM],
+    );
+    expect(r.rows.map((x) => [x.currency, Number(x.balance_minor)])).toEqual([
+      ['JPY', -2000],
+      ['MXN', -5000],
+    ]);
+    await expect(expense('usd', 100)).rejects.toThrow(/expenses_currency_iso/);
+  });
+});
