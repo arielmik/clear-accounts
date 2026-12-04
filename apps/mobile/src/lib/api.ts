@@ -248,6 +248,16 @@ export async function setGroupColor(groupId: string, color: string): Promise<voi
   unwrap(await supabase.rpc('set_group_color', { p_group_id: groupId, p_color: color }));
 }
 
+/** Moneda del perfil; el grupo Personal la sigue. No convierte lo ya cargado. */
+export async function setMyCurrency(currency: string): Promise<void> {
+  unwrap(await supabase.rpc('set_my_currency', { p_currency: currency }));
+}
+
+/** Moneda propuesta para los gastos nuevos del grupo. Lo ya cargado conserva la suya. */
+export async function setGroupCurrency(groupId: string, currency: string): Promise<void> {
+  unwrap(await supabase.rpc('set_group_currency', { p_group_id: groupId, p_currency: currency }));
+}
+
 export async function setGroupImage(groupId: string, path: string | null): Promise<void> {
   unwrap(await supabase.rpc('set_group_image', { p_group_id: groupId, p_path: path }));
 }

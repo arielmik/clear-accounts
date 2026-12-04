@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildExpensePayload, fillRemaining, initialFormState, splitPreview } from '../src/lib/expense-form';
+import { buildExpensePayload, changeCurrency, fillRemaining, initialFormState, splitPreview } from '../src/lib/expense-form';
 import type { Group } from '../src/lib/types';
 
 const member = (id: string, user_id: string | null = null) => ({
@@ -156,5 +156,47 @@ describe('medio de pago', () => {
     expect(sin.ok && sin.payload.payment_method_id).toBeNull();
     const con = buildExpensePayload({ ...base, paymentMethodId: 'pm-credito' }, personal);
     expect(con.ok && con.payload.payment_method_id).toBe('pm-credito');
+  });
+});
+
+describe('moneda del gasto', () => {
+  it('arranca con la del grupo y se guarda la elegida', () => {
+    const base = initialFormState(trip, 'vos', '2026-12-04');
+    expect(base.currency).toBe('ARS');
+    const state = { ...changeCurrency(base, 'USD'), amountText: '90', description: 'Excursión' };
+    const r = buildExpensePayload(state, trip);
+    expect(r.ok && r.payload.currency).toBe('USD');
+    expect(r.ok && r.payload.amount_minor).toBe(9000);
+  });
+
+  it('interpreta el monto con los decimales de la moneda elegida', () => {
+    const state = { ...changeCurrency(initialFormState(trip, 'vos', '2026-12-04'), 'JPY'), amountText: '1.500', description: 'Ramen' };
+    const r = buildExpensePayload(state, trip);
+    expect(r.ok && r.payload.amount_minor).toBe(1500);
+  });
+
+  it('al pasar a una moneda sin decimales, recorta los que sobran (también en montos exactos)', () => {
+    const state = { ...initialFormState(trip, 'vos', '2026-12-04'), amountText: '1.234,50', splitType: 'exact' as const, values: { ana: '10,5', beto: '20' } };
+    const next = changeCurrency(state, 'CLP');
+    expect(next.amountText).toBe('1.234');
+    expect(next.values).toEqual({ ana: '10', beto: '20' });
+  });
+
+  it('elegir la misma moneda no cambia nada', () => {
+    const state = initialFormState(trip, 'vos', '2026-12-04');
+    expect(changeCurrency(state, 'ARS')).toBe(state);
+  });
+
+  it('al editar, conserva la moneda del gasto aunque el grupo tenga otra', () => {
+    const expense = {
+      id: 'e1', group_id: 'g1', description: 'Hotel', amount_minor: 12000, currency: 'EUR', spent_at: '2026-12-01',
+      category_id: null, split_type: 'equal', created_by: 'u-vos', created_at: '2026-12-01',
+      expense_payers: [{ member_id: 'vos', amount_minor: 12000 }],
+      expense_shares: [{ member_id: 'vos', amount_minor: 12000, split_value: null }],
+      expense_receipts: null,
+    } as unknown as Parameters<typeof formStateFromExpense>[0];
+    const state = formStateFromExpense(expense, trip);
+    expect(state.currency).toBe('EUR');
+    expect(state.amountText).toBe('120');
   });
 });

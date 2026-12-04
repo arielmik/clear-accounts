@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Avatar } from '../components/Avatar';
+import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { SettingsRow, SettingsSection } from '../components/SettingsRow';
 import { fonts, space, useTheme } from '../components/theme';
 import { Button, Input, Loading, PasswordInput, Screen, Title } from '../components/ui';
@@ -12,7 +13,8 @@ import { setMyAvatar, updateMyEmail, updateMyName } from '../lib/api';
 import { removeStoredImage, replaceImage } from '../lib/images';
 import { useAuth, useUserId } from '../lib/auth';
 import { friendlyError } from '../lib/errors';
-import { useAvatars, useInvalidateGroups, useProfile, useRefreshAll } from '../lib/queries';
+import { currencyName } from '../lib/currencies';
+import { useAvatars, useInvalidateGroups, useProfile, useRefreshAll, useSetMyCurrency } from '../lib/queries';
 import { disablePush, enablePush, signOut, usePushEnabled } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { buildInfo } from '../lib/updates';
@@ -44,6 +46,22 @@ export default function ProfileScreen() {
   const [photoBusy, setPhotoBusy] = useState(false);
   const [open, setOpen] = useState<Open>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [pickingCurrency, setPickingCurrency] = useState(false);
+  const [currencyStatus, setCurrencyStatus] = useState<Status>(null);
+  const setMyCurrency = useSetMyCurrency(userId);
+  const myCurrency = profile.data?.default_currency ?? 'ARS';
+
+  async function chooseCurrency(code: string) {
+    setPickingCurrency(false);
+    if (code === myCurrency) return;
+    setCurrencyStatus(null);
+    try {
+      await setMyCurrency.mutateAsync(code);
+      setCurrencyStatus({ kind: 'ok', text: t.profile.currencySaved(code) });
+    } catch (e) {
+      setCurrencyStatus({ kind: 'error', text: friendlyError(e) });
+    }
+  }
   const avatarPath = profile.data?.avatar_path ?? null;
 
   async function changePhoto() {
@@ -225,6 +243,12 @@ export default function ProfileScreen() {
       <SettingsSection title={t.profile.preferences}>
         <SettingsRow
           first
+          icon="cash-outline"
+          title={t.profile.currency}
+          value={`${myCurrency} · ${currencyName(myCurrency)}`}
+          onPress={() => setPickingCurrency(true)}
+        />
+        <SettingsRow
           icon="pricetags-outline"
           title={t.profile.myCategories}
           value={t.profile.myCategoriesHint}
@@ -252,7 +276,14 @@ export default function ProfileScreen() {
           />
         ) : null}
       </SettingsSection>
+      {statusText(currencyStatus)}
       {statusText(pushStatus)}
+      <CurrencyPickerModal
+        visible={pickingCurrency}
+        value={myCurrency}
+        onClose={() => setPickingCurrency(false)}
+        onSelect={chooseCurrency}
+      />
 
       <SettingsSection>
         <SettingsRow first danger icon="log-out-outline" title={t.auth.signOut} onPress={() => signOut()} />

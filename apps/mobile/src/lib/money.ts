@@ -1,7 +1,14 @@
+import { currencyInfo } from './currencies';
+
 const fractionDigitsCache = new Map<string, number>();
 
-/** Cantidad de decimales de una moneda (ARS: 2, CLP: 0, ...). */
+/**
+ * Cantidad de decimales de una moneda (ARS: 2, CLP: 0, ...). Sale de la lista fija para que
+ * sea igual en todos los dispositivos; `Intl` queda solo para códigos que no estén en ella.
+ */
 export function fractionDigits(currency: string): number {
+  const known = currencyInfo(currency);
+  if (known) return known.digits;
   let digits = fractionDigitsCache.get(currency);
   if (digits === undefined) {
     try {

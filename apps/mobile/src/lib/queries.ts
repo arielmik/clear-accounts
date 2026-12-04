@@ -128,3 +128,21 @@ export function useSetGroupColor() {
     onSettled: () => qc.invalidateQueries({ queryKey: keys.groups }),
   });
 }
+
+/** Moneda del perfil (y del grupo Personal, que la sigue). */
+export function useSetMyCurrency(userId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (currency: string) => api.setMyCurrency(currency),
+    onSuccess: () =>
+      Promise.all([qc.invalidateQueries({ queryKey: keys.profile(userId) }), qc.invalidateQueries({ queryKey: keys.groups })]),
+  });
+}
+
+export function useSetGroupCurrency() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ groupId, currency }: { groupId: string; currency: string }) => api.setGroupCurrency(groupId, currency),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.groups }),
+  });
+}

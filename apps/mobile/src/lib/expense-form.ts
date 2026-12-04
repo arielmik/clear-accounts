@@ -7,6 +7,8 @@ export interface ExpenseFormState {
   /** Presente al editar un gasto existente. */
   id?: string;
   amountText: string;
+  /** Moneda del gasto: arranca con la del grupo y se puede cambiar. */
+  currency: string;
   description: string;
   categoryId: string | null;
   /** La categoría la puso la sugerencia automática (y de dónde salió); null si la eligió el usuario o no hay. */
@@ -27,6 +29,7 @@ export interface ExpenseFormState {
 export function initialFormState(group: Group, myMemberId: string, today: string): ExpenseFormState {
   return {
     amountText: '',
+    currency: group.currency,
     description: '',
     categoryId: null,
     categoryAuto: null,
@@ -51,6 +54,7 @@ export function formStateFromExpense(expense: ExpenseRow, group: Group): Expense
   return {
     id: expense.id,
     amountText: minorToInput(expense.amount_minor, expense.currency),
+    currency: expense.currency,
     description: expense.description,
     categoryId: expense.category_id,
     // Al editar, la categoría guardada se respeta: no hay sugerencia automática.
@@ -84,7 +88,7 @@ export type BuildResult = { ok: true; payload: SaveExpensePayload } | { ok: fals
 
 /** Valida el formulario y arma el payload para la RPC `save_expense`. */
 export function buildExpensePayload(state: ExpenseFormState, group: Group): BuildResult {
-  const amount = parseAmount(state.amountText, group.currency);
+  const amount = parseAmount(state.amountText, state.currency);
   if (amount === null || amount <= 0) return { ok: false, error: t.expense.invalidAmount };
   const description = state.description.trim();
   if (!description) return { ok: false, error: t.expense.missingDescription };
@@ -105,7 +109,7 @@ export function buildExpensePayload(state: ExpenseFormState, group: Group): Buil
         for (const id of members) {
           const text = state.values[id]?.trim();
           if (!text) continue;
-          const v = parseAmount(text, group.currency);
+          const v = parseAmount(text, state.currency);
           if (v === null) return { ok: false, error: t.expense.invalidAmount };
           if (v > 0) entries.push({ memberId: id, amountMinor: v });
         }
@@ -150,7 +154,7 @@ export function buildExpensePayload(state: ExpenseFormState, group: Group): Buil
         group_id: group.id,
         description,
         amount_minor: amount,
-        currency: group.currency,
+        currency: state.currency,
         spent_at: state.spentAt,
         category_id: state.categoryId,
         payment_method_id: state.paymentMethodId,
@@ -215,7 +219,7 @@ export function splitPreview(state: ExpenseFormState, group: Group, amountMinor:
       let assigned = 0;
       for (const id of members) {
         const text = state.values[id]?.trim();
-        const v = text ? parseAmount(text, group.currency) : null;
+        const v = text ? parseAmount(text, state.currency) : null;
         if (v === null) continue;
         assigned += v;
         perMember[id] = v;
@@ -244,7 +248,26 @@ export function fillRemaining(
     return { ...state.values, [memberId]: String(bps / 100).replace('.', ',') };
   }
   if (state.splitType === 'exact') {
-    return { ...state.values, [memberId]: minorToInput((perMember[memberId] ?? 0) + remaining, group.currency) };
+    return { ...state.values, [memberId]: minorToInput((perMember[memberId] ?? 0) + remaining, state.currency) };
   }
   return state.values;
+}
+
+/**
+ * Cambia la moneda del gasto. El monto escrito se conserva si es válido en la moneda nueva;
+ * si tenía más decimales de los que admite (ej. "12,50" a CLP), se recorta.
+ * Los montos exactos por persona se vuelven a pasar por el mismo filtro.
+ */
+export function changeCurrency(state: ExpenseFormState, currency: string): ExpenseFormState {
+  if (currency === state.currency) return state;
+  const adapt = (text: string) => {
+    if (parseAmount(text, currency) !== null || !text.trim()) return text;
+    const [int] = text.split(',');
+    return int ?? '';
+  };
+  const values =
+    state.splitType === 'exact'
+      ? Object.fromEntries(Object.entries(state.values).map(([k, v]) => [k, adapt(v)]))
+      : state.values;
+  return { ...state, currency, amountText: adapt(state.amountText), values };
 }

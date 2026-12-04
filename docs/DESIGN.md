@@ -7,7 +7,7 @@
 | # | Tema | Decisión |
 |---|---|---|
 | 1 | Stack | React Native + Expo (TypeScript) y Supabase (Postgres). |
-| 2 | Moneda | Una moneda por grupo en el MVP. El modelo ya guarda moneda por gasto y los balances se calculan por moneda, así que multi-moneda (v2) no requiere migrar datos. |
+| 2 | Moneda | Cada gasto y cada pago tienen su moneda (cualquier ISO 4217); el grupo y el perfil solo definen la que se propone. Los saldos se llevan y se saldan por moneda, sin conversión. La lista de monedas (nombres y decimales) vive en la app; la base solo valida el formato. Convertir entre monedas queda para v2. |
 | 3 | Categorías | Ambas: categorías del sistema (con subcategorías) + categorías propias de cada usuario. |
 | 4 | Privacidad | La recategorización personal de un gasto de grupo es **privada**: el resto del grupo no la ve. |
 | 5 | Offline | Fuera del MVP. El modelo queda preparado (UUIDs generados en el cliente, `updated_at` + `version`). |
@@ -167,12 +167,12 @@ Vista del usuario = todas sus `expense_shares` (de grupos + personales), con:
 - Balances, simplificación y registro de liquidaciones.
 - Registro personal con categorías (sistema + propias) y reporte mensual por categoría.
 - Recategorización privada de tu parte.
-- Una moneda por grupo.
+- Varias monedas: cualquier moneda por gasto, moneda del perfil y del grupo editables, saldos separados por moneda.
 - Español (con i18n preparado desde el día 1).
 
 **v2 — beta pública**
 - Múltiples pagadores en la UI (el modelo y la base ya lo soportan).
-- Multi-moneda con tipo de cambio por gasto (clave para viajes).
+- Conversión entre monedas: saldar una deuda en otra moneda con la cotización que carga el usuario.
 - Gastos recurrentes (alquiler, servicios).
 - Foto del ticket / adjuntos.
 - Presupuestos por categoría y alertas.

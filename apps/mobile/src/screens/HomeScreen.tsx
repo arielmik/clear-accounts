@@ -11,7 +11,7 @@ import { useUserId } from '../lib/auth';
 import { monthRange } from '../lib/dates';
 import { myDebts, totalsByCurrency } from '../lib/debts';
 import { groupColorKey, groupColorValue } from '../lib/group-colors';
-import { monthSummary, myGroupBalances, type MonthSummary } from '../lib/home';
+import { monthSummary, myGroupBalances, type CurrencyBalance, type MonthSummary } from '../lib/home';
 import { formatMoney } from '../lib/money';
 import { useBalances, useCategories, useGroups, useLedger, useProfile, useRefreshAll } from '../lib/queries';
 import { openGroup } from '../lib/nav';
@@ -59,7 +59,7 @@ export default function HomeScreen() {
     () => myGroupBalances(groups.data ?? [], balances.data ?? [], userId),
     [groups.data, balances.data, userId],
   );
-  const pending = shared.filter((g) => (groupBalance.get(g.id) ?? 0) !== 0);
+  const pending = shared.filter((g) => (groupBalance.get(g.id) ?? []).length > 0);
 
   const firstName = (profile.data?.display_name ?? '').trim().split(/\s+/)[0] ?? '';
   const defaultCurrency = profile.data?.default_currency ?? 'ARS';
@@ -123,7 +123,7 @@ export default function HomeScreen() {
           ) : (
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               {pending.map((g) => (
-                <GroupTile key={g.id} group={g} balance={groupBalance.get(g.id) ?? 0} theme={theme} />
+                <GroupTile key={g.id} group={g} balances={groupBalance.get(g.id) ?? []} theme={theme} />
               ))}
             </View>
           )}
@@ -304,7 +304,7 @@ function DebtPill({
   );
 }
 
-function GroupTile({ group, balance, theme }: { group: Group; balance: number; theme: Theme }) {
+function GroupTile({ group, balances, theme }: { group: Group; balances: CurrencyBalance[]; theme: Theme }) {
   const bg = groupColorValue(groupColorKey(group), theme);
   return (
     <Pressable
@@ -326,12 +326,17 @@ function GroupTile({ group, balance, theme }: { group: Group; balance: number; t
           {group.name}
         </Text>
       </Row>
-      <Text style={{ color: theme.onGroup, opacity: 0.7, fontSize: 12, fontWeight: '600' }}>
-        {balance > 0 ? t.home.owedToYou : t.home.youOwe}
-      </Text>
-      <Text style={{ color: theme.onGroup, fontWeight: '800', fontSize: 15, fontVariant: ['tabular-nums'] }}>
-        {formatMoney(Math.abs(balance), group.currency)}
-      </Text>
+      {/* Un renglón por moneda: cada una se salda por separado. */}
+      {balances.map((b) => (
+        <View key={b.currency}>
+          <Text style={{ color: theme.onGroup, opacity: 0.7, fontSize: 12, fontWeight: '600' }}>
+            {b.minor > 0 ? t.home.owedToYou : t.home.youOwe}
+          </Text>
+          <Text style={{ color: theme.onGroup, fontWeight: '800', fontSize: 15, fontVariant: ['tabular-nums'] }}>
+            {formatMoney(Math.abs(b.minor), b.currency)}
+          </Text>
+        </View>
+      ))}
     </Pressable>
   );
 }

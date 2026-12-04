@@ -7,6 +7,7 @@ import type { ScrollViewInstance, TextInputInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MemberAvatar } from '../components/Avatar';
 import { CategoryPicker } from '../components/CategoryPicker';
+import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { DateField } from '../components/DateField';
 import { fonts, radius, space, useTheme } from '../components/theme';
 import { Button, Chip, ChipRow, ErrorState, Input, Label, Loading, Row, Screen, Segmented } from '../components/ui';
@@ -18,6 +19,7 @@ import { friendlyError } from '../lib/errors';
 import {
   activeMembers,
   buildExpensePayload,
+  changeCurrency,
   fillRemaining,
   formStateFromExpense,
   splitPreview,
@@ -27,12 +29,13 @@ import {
 import { setExpenseReceipt } from '../lib/api';
 import { groupColorKey, groupColorValue } from '../lib/group-colors';
 import { pickReceipt, removeStoredImage, uploadReceipt } from '../lib/images';
+import { currencySymbol } from '../lib/currencies';
 import { formatAmountTyping, formatMoney, parseAmount } from '../lib/money';
 import { PaymentMethodIcon } from '../components/PaymentMethodIcon';
 import { selectablePaymentMethods } from '../lib/payment-methods';
 import { suggestCategory } from '../lib/category-suggest';
 import { categoryIndex } from '../lib/categories';
-import { useCategories, useCategoryHistory, useExpense, useGroups, usePaymentMethods, useSaveExpense } from '../lib/queries';
+import { useCategories, useCategoryHistory, useExpense, useGroups, usePaymentMethods, useProfile, useSaveExpense } from '../lib/queries';
 import type { ExpenseRow, Group, Member, SplitType } from '../lib/types';
 
 const SPLIT_TYPES: SplitType[] = ['equal', 'exact', 'percent', 'shares'];
@@ -92,7 +95,11 @@ function NewExpense({ groupId: initialGroupId }: { groupId?: string | undefined 
 /** Ticket elegido en el formulario: el ya guardado o uno nuevo (uri local, se sube al guardar). */
 type ReceiptState = { path: string } | { uri: string } | null;
 
-type Carry = Pick<ExpenseFormState, 'amountText' | 'description' | 'categoryId' | 'categoryAuto' | 'categoryTouched' | 'paymentMethodId' | 'spentAt'> & { receipt?: ReceiptState };
+type Carry = Pick<ExpenseFormState, 'amountText' | 'description' | 'categoryId' | 'categoryAuto' | 'categoryTouched' | 'paymentMethodId' | 'spentAt'> & {
+  receipt?: ReceiptState;
+  /** Solo si el usuario eligió una moneda distinta de la del grupo; si no, se usa la del grupo nuevo. */
+  currency?: string;
+};
 
 function ExpenseForm({
   group,
@@ -122,6 +129,8 @@ function ExpenseForm({
   const scrollRef = useRef<ScrollViewInstance>(null);
   const descriptionRef = useRef<TextInputInstance>(null);
   const [pickingGroup, setPickingGroup] = useState(false);
+  const [pickingCurrency, setPickingCurrency] = useState(false);
+  const profile = useProfile(userId);
   const savedReceiptPath = expense?.expense_receipts?.path ?? null;
   const [receipt, setReceipt] = useState<ReceiptState>(savedReceiptPath ? { path: savedReceiptPath } : (carry?.receipt ?? null));
   const [savingReceipt, setSavingReceipt] = useState(false);
@@ -192,7 +201,7 @@ function ExpenseForm({
   const choosePayer = (id: string) =>
     setForm((f) => ({ ...f, payerMemberId: id, paymentMethodId: id === myMemberId ? f.paymentMethodId : null }));
 
-  const amount = parseAmount(form.amountText, group.currency) ?? 0;
+  const amount = parseAmount(form.amountText, form.currency) ?? 0;
   const nameOf = (id: string) => {
     const m = members.find((x) => x.id === id);
     return m?.user_id === userId ? t.common.me : (m?.display_name ?? '?');
@@ -203,14 +212,14 @@ function ExpenseForm({
     if (form.splitType !== 'exact' && form.splitType !== 'percent') return null;
     const values = members.map((m) => form.values[m.id] ?? '');
     if (form.splitType === 'exact') {
-      const assigned = values.reduce((a, v) => a + (parseAmount(v, group.currency) ?? 0), 0);
+      const assigned = values.reduce((a, v) => a + (parseAmount(v, form.currency) ?? 0), 0);
       const diff = amount - assigned;
-      return diff === 0 ? null : diff > 0 ? t.expense.remaining(formatMoney(diff, group.currency)) : t.expense.over(formatMoney(-diff, group.currency));
+      return diff === 0 ? null : diff > 0 ? t.expense.remaining(formatMoney(diff, form.currency)) : t.expense.over(formatMoney(-diff, form.currency));
     }
     const pct = values.reduce((a, v) => a + (Number(v.replace(',', '.')) || 0), 0);
     const diff = Math.round((100 - pct) * 100) / 100;
     return diff === 0 ? null : diff > 0 ? t.expense.remaining(`${diff}%`) : t.expense.over(`${-diff}%`);
-  }, [form, members, amount, group.currency]);
+  }, [form, members, amount]);
 
   async function submit() {
     const result = buildExpensePayload(form, group);
@@ -292,6 +301,7 @@ function ExpenseForm({
                           paymentMethodId: form.paymentMethodId,
                           spentAt: form.spentAt,
                           receipt,
+                          ...(form.currency !== group.currency ? { currency: form.currency } : {}),
                         });
                     }}
                     style={{
@@ -317,12 +327,12 @@ function ExpenseForm({
           <View style={{ alignItems: 'center', paddingHorizontal: space.lg, paddingTop: space.lg }}>
             <Row style={{ gap: 6, maxWidth: '100%' }}>
               <Text style={{ color: theme.onGroup, opacity: 0.55, fontFamily: fonts.display, fontSize: Math.round(amountFontSize(form.amountText) * 0.58) }}>
-                $
+                {currencySymbol(form.currency)}
               </Text>
               <TextInput
                 accessibilityLabel={t.expense.amount}
                 value={form.amountText}
-                onChangeText={(v) => set('amountText', formatAmountTyping(form.amountText, v, group.currency))}
+                onChangeText={(v) => set('amountText', formatAmountTyping(form.amountText, v, form.currency))}
                 placeholder="0"
                 placeholderTextColor="rgba(22,19,31,0.35)"
                 keyboardType="decimal-pad"
@@ -333,8 +343,28 @@ function ExpenseForm({
                 ]}
               />
             </Row>
-            <Text style={{ color: theme.onGroup, opacity: 0.6, fontSize: 12, fontWeight: '700' }}>{group.currency}</Text>
+            {/* Moneda: la del grupo por defecto; tocando se elige otra para este gasto. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${t.currency.change}: ${form.currency}`}
+              onPress={() => setPickingCurrency(true)}
+              hitSlop={8}
+              style={styles.currencyPill}
+            >
+              <Text style={{ color: theme.onGroup, fontSize: 13, fontWeight: '800' }}>{form.currency}</Text>
+              <Ionicons name="swap-horizontal" size={14} color={theme.onGroup} />
+            </Pressable>
           </View>
+          <CurrencyPickerModal
+            visible={pickingCurrency}
+            value={form.currency}
+            frequent={[group.currency, profile.data?.default_currency]}
+            onClose={() => setPickingCurrency(false)}
+            onSelect={(code) => {
+              setPickingCurrency(false);
+              setForm((f) => changeCurrency(f, code));
+            }}
+          />
 
           {/* 2. Descripción: un campo bien visible (antes se confundía con las categorías). */}
           <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg, gap: 6 }}>
@@ -421,7 +451,7 @@ function ExpenseForm({
                           name={nameOf(m.id)}
                           selected={on}
                           dimmed={!on}
-                          caption={on && amount > 0 && share !== undefined ? formatMoney(share, group.currency) : on ? '' : '—'}
+                          caption={on && amount > 0 && share !== undefined ? formatMoney(share, form.currency) : on ? '' : '—'}
                           onPress={() => toggleParticipant(m.id)}
                         />
                       );
@@ -446,13 +476,13 @@ function ExpenseForm({
                             onChangeText={(v) =>
                               set('values', {
                                 ...form.values,
-                                [m.id]: form.splitType === 'exact' ? formatAmountTyping(form.values[m.id] ?? '', v, group.currency) : v,
+                                [m.id]: form.splitType === 'exact' ? formatAmountTyping(form.values[m.id] ?? '', v, form.currency) : v,
                               })
                             }
                           />
                           {form.splitType !== 'exact' ? (
                             <Text style={{ color: theme.muted, fontSize: 13, width: 84, textAlign: 'right', fontVariant: ['tabular-nums'] }} numberOfLines={1}>
-                              {share !== undefined ? formatMoney(share, group.currency) : ''}
+                              {share !== undefined ? formatMoney(share, form.currency) : ''}
                             </Text>
                           ) : null}
                         </Row>
@@ -613,6 +643,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 999,
     backgroundColor: 'rgba(255,255,255,0.65)',
+  },
+  currencyPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 4,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255,255,255,0.55)',
   },
   panel: {
     flexGrow: 1,
