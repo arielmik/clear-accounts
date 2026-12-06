@@ -9,26 +9,43 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { Dialog } from '../components/Dialog';
 import { useTheme } from '../components/theme';
 import { UpdateBanner } from '../components/UpdateBanner';
 import { Body, Screen, Title } from '../components/ui';
 import { t } from '../i18n';
 import { AuthProvider, useAuth } from '../lib/auth';
+import { useLayout } from '../lib/layout';
 import { usePushSetup } from '../lib/push';
 import { setupFocusRefetch, useRealtimeSync } from '../lib/realtime';
 import { isSupabaseConfigured, missingEnvVars } from '../lib/supabase';
 
 setupFocusRefetch();
 
+/** Pantallas que se abren encima de todo: en el celular como hoja, en pantallas grandes como diálogo. */
+const MODALS = new Set(['group-form', 'expense-form', 'settle-form', 'invite']);
+
 function RootNavigator() {
   const { session, loading } = useAuth();
   const theme = useTheme();
+  const { dialogs } = useLayout();
   useRealtimeSync(!!session);
   usePushSetup(!!session);
   if (loading) return null;
 
+  // En pantallas grandes, los formularios se ven como diálogo sobre la pantalla actual.
+  const modal = dialogs
+    ? { presentation: 'transparentModal' as const, headerShown: false, contentStyle: { backgroundColor: 'transparent' } }
+    : { presentation: 'modal' as const };
+
   return (
     <Stack
+      screenLayout={
+        dialogs
+          ? ({ route, options, children }) =>
+              MODALS.has(route.name) ? <Dialog title={options.title || undefined}>{children}</Dialog> : children
+          : undefined
+      }
       screenOptions={{
         headerStyle: { backgroundColor: theme.bg },
         headerTintColor: theme.text,
@@ -39,10 +56,10 @@ function RootNavigator() {
     >
       <Stack.Protected guard={!!session}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="group-form" options={{ title: t.groups.new, presentation: 'modal' }} />
-        <Stack.Screen name="expense-form" options={{ headerShown: false, presentation: 'modal' }} />
-        <Stack.Screen name="settle-form" options={{ title: t.settle.title, presentation: 'modal' }} />
-        <Stack.Screen name="invite" options={{ title: t.invite.title, presentation: 'modal' }} />
+        <Stack.Screen name="group-form" options={{ title: t.groups.new, ...modal }} />
+        <Stack.Screen name="expense-form" options={{ ...modal, headerShown: false }} />
+        <Stack.Screen name="settle-form" options={{ title: t.settle.title, ...modal }} />
+        <Stack.Screen name="invite" options={{ title: t.invite.title, ...modal }} />
       </Stack.Protected>
       <Stack.Protected guard={!session}>
         <Stack.Screen name="login" options={{ headerShown: false }} />

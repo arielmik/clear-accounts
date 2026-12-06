@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { t } from '../i18n';
+import { CONTENT_MAX } from '../lib/layout';
 import { fonts, radius, space, useTheme } from './theme';
 
 export function Screen({
@@ -25,8 +26,11 @@ export function Screen({
   onRefresh,
   header,
   background,
+  maxWidth = CONTENT_MAX,
 }: {
   children: ReactNode;
+  /** Ancho máximo del contenido (se centra en pantallas anchas). */
+  maxWidth?: number;
   scroll?: boolean;
   edges?: Edge[];
   /** Bloque a todo el ancho arriba del contenido (por ejemplo, el encabezado de color de un grupo). */
@@ -53,7 +57,7 @@ export function Screen({
       {scroll ? (
         <ScrollView
           style={{ backgroundColor: theme.bg }}
-          contentContainerStyle={header ? { paddingBottom: 120 } : styles.screen}
+          contentContainerStyle={header ? { paddingBottom: 120 } : [styles.screen, styles.centered, { maxWidth }]}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             refresh ? (
@@ -64,17 +68,30 @@ export function Screen({
           {header ? (
             <>
               {header}
-              <View style={[styles.screen, { paddingBottom: 0 }]}>{children}</View>
+              <View style={[styles.screen, styles.centered, { paddingBottom: 0, maxWidth }]}>{children}</View>
             </>
           ) : (
             children
           )}
         </ScrollView>
       ) : (
-        <View style={[styles.screen, { flex: 1 }]}>{children}</View>
+        <View style={[styles.screen, styles.centered, { flex: 1, maxWidth }]}>{children}</View>
       )}
     </SafeAreaView>
   );
+}
+
+/** Columna centrada con ancho máximo, para bloques a todo el ancho (ej. encabezados de color). */
+export function Centered({
+  children,
+  maxWidth = CONTENT_MAX,
+  style,
+}: {
+  children: ReactNode;
+  maxWidth?: number;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[styles.centered, { maxWidth }, style]}>{children}</View>;
 }
 
 export function Title({ children }: { children: ReactNode }) {
@@ -276,6 +293,7 @@ export function Empty({ children }: { children: ReactNode }) {
 
 const styles = StyleSheet.create({
   screen: { padding: space.lg, gap: space.lg, paddingBottom: 120 },
+  centered: { width: '100%', alignSelf: 'center' },
   title: { fontSize: 30, fontFamily: fonts.display, letterSpacing: -0.5 },
   label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
   card: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },

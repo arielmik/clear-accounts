@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, MemberAvatar } from '../components/Avatar';
 import { Money } from '../components/Money';
 import { fonts, radius, space, useTheme } from '../components/theme';
-import { Button, Card, Chip, Empty, ErrorState, Input, Label, Loading, Row, Screen, Segmented } from '../components/ui';
+import { CONTENT_MAX } from '../lib/layout';
+import { Button, Card, Centered, Chip, Empty, ErrorState, Input, Label, Loading, Row, Screen, Segmented } from '../components/ui';
 import { categoryEmoji, categoryIndex } from '../lib/categories';
 import { t } from '../i18n';
 import { groupActivity } from '../lib/activity';
@@ -192,72 +193,74 @@ export default function GroupDetailScreen() {
 
   const header = (
     <View style={[styles.header, { backgroundColor: groupBg, paddingTop: insets.top + space.sm }]}>
-      <Row style={{ justifyContent: 'space-between' }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={t.common.back} onPress={() => router.back()} style={styles.circle}>
-          <Ionicons name="chevron-back" size={22} color={theme.onGroup} />
-        </Pressable>
+      <Centered maxWidth={CONTENT_MAX - space.lg * 2} style={{ gap: space.md }}>
+        <Row style={{ justifyContent: 'space-between' }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={t.common.back} onPress={() => router.back()} style={styles.circle}>
+            <Ionicons name="chevron-back" size={22} color={theme.onGroup} />
+          </Pressable>
+          {g.kind !== 'personal' ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t.groups.invite} onPress={invite} style={styles.circle}>
+              <Ionicons name="person-add-outline" size={20} color={theme.onGroup} />
+            </Pressable>
+          ) : null}
+        </Row>
+        <Row style={{ gap: space.md }}>
+          {g.image_path ? <Avatar path={g.image_path} size={44} name={g.name} /> : null}
+          <View style={{ flex: 1 }}>
+            <Text style={{ color: theme.onGroup, fontFamily: fonts.display, fontSize: 28, letterSpacing: -0.5 }} numberOfLines={2}>
+              {g.name}
+            </Text>
+            <Text style={{ color: theme.onGroup, opacity: 0.7, fontSize: 13, fontWeight: '600' }}>
+              {t.groups.kinds[g.kind as keyof typeof t.groups.kinds] ?? t.common.personal} · {t.groups.membersCount(members.length)}
+            </Text>
+          </View>
+        </Row>
         {g.kind !== 'personal' ? (
-          <Pressable accessibilityRole="button" accessibilityLabel={t.groups.invite} onPress={invite} style={styles.circle}>
-            <Ionicons name="person-add-outline" size={20} color={theme.onGroup} />
-          </Pressable>
-        ) : null}
-      </Row>
-      <Row style={{ gap: space.md }}>
-        {g.image_path ? <Avatar path={g.image_path} size={44} name={g.name} /> : null}
-        <View style={{ flex: 1 }}>
-          <Text style={{ color: theme.onGroup, fontFamily: fonts.display, fontSize: 28, letterSpacing: -0.5 }} numberOfLines={2}>
-            {g.name}
-          </Text>
-          <Text style={{ color: theme.onGroup, opacity: 0.7, fontSize: 13, fontWeight: '600' }}>
-            {t.groups.kinds[g.kind as keyof typeof t.groups.kinds] ?? t.common.personal} · {t.groups.membersCount(members.length)}
-          </Text>
-        </View>
-      </Row>
-      {g.kind !== 'personal' ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.md }}>
-          {members.map((m) => {
-            const b = balanceLabel(m.id);
-            return (
-              <Pressable
-                key={m.id}
-                accessibilityRole="button"
-                accessibilityLabel={nameOf(m.id)}
-                onPress={() => setSection('balances')}
-                style={{ alignItems: 'center', gap: 4, width: 64 }}
-              >
-                <View style={{ borderRadius: 30, borderWidth: 3, borderColor: m.user_id === userId ? theme.onGroup : '#FFFFFF' }}>
-                  <MemberAvatar member={m} size={44} />
-                </View>
-                <Text style={{ color: theme.onGroup, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
-                  {nameOf(m.id)}
-                </Text>
-                <View style={styles.balancePill}>
-                  <Text
-                    style={{ fontSize: 11, fontWeight: '800', fontVariant: ['tabular-nums'], color: !b ? '#6F6A7D' : b.minor > 0 ? '#139463' : '#C9361C' }}
-                    numberOfLines={1}
-                  >
-                    {b ? b.text : '0'}
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.md }}>
+            {members.map((m) => {
+              const b = balanceLabel(m.id);
+              return (
+                <Pressable
+                  key={m.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={nameOf(m.id)}
+                  onPress={() => setSection('balances')}
+                  style={{ alignItems: 'center', gap: 4, width: 64 }}
+                >
+                  <View style={{ borderRadius: 30, borderWidth: 3, borderColor: m.user_id === userId ? theme.onGroup : '#FFFFFF' }}>
+                    <MemberAvatar member={m} size={44} />
+                  </View>
+                  <Text style={{ color: theme.onGroup, fontSize: 12, fontWeight: '700' }} numberOfLines={1}>
+                    {nameOf(m.id)}
                   </Text>
-                </View>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-      ) : null}
-      {g.kind !== 'personal' ? (
-        transfers.length > 0 ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => setSection('balances')}
-            style={({ pressed }) => [styles.settleButton, { opacity: pressed ? 0.85 : 1 }]}
-          >
-            <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
-            <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>{t.groups.settleIn(transfers.length)}</Text>
-          </Pressable>
-        ) : (
-          <Text style={{ color: theme.onGroup, fontWeight: '700' }}>{t.groups.allSettled}</Text>
-        )
-      ) : null}
+                  <View style={styles.balancePill}>
+                    <Text
+                      style={{ fontSize: 11, fontWeight: '800', fontVariant: ['tabular-nums'], color: !b ? '#6F6A7D' : b.minor > 0 ? '#139463' : '#C9361C' }}
+                      numberOfLines={1}
+                    >
+                      {b ? b.text : '0'}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+        {g.kind !== 'personal' ? (
+          transfers.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setSection('balances')}
+              style={({ pressed }) => [styles.settleButton, { opacity: pressed ? 0.85 : 1 }]}
+            >
+              <Ionicons name="checkmark-circle-outline" size={20} color="#FFFFFF" />
+              <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>{t.groups.settleIn(transfers.length)}</Text>
+            </Pressable>
+          ) : (
+            <Text style={{ color: theme.onGroup, fontWeight: '700' }}>{t.groups.allSettled}</Text>
+          )
+        ) : null}
+      </Centered>
     </View>
   );
 
@@ -517,7 +520,6 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: space.lg,
     paddingBottom: space.lg + 2,
-    gap: space.md,
     borderBottomLeftRadius: radius.xl + 4,
     borderBottomRightRadius: radius.xl + 4,
     marginBottom: space.xs,
