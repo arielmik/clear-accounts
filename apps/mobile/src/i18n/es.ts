@@ -187,6 +187,7 @@ export const es = {
   },
   groups: {
     title: 'Grupos',
+    pickGroup: 'Elegí un grupo de la lista para ver sus gastos y saldos.',
     new: 'Nuevo grupo',
     empty: 'No tenés grupos todavía. Creá uno para tu casa, un viaje o tu pareja.',
     name: 'Nombre del grupo',
@@ -291,6 +292,7 @@ export const es = {
   },
   ledger: {
     title: 'Mis gastos',
+    pickExpense: 'Elegí un gasto de la lista para ver el detalle.',
     search: 'Buscar en este mes',
     all: 'Todos',
     personalOnly: 'Personales',

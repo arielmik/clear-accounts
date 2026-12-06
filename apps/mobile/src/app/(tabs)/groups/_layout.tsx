@@ -1,4 +1,5 @@
-import { TabStack } from '../../../components/TabStack';
+import { SplitTabStack } from '../../../components/TabStack';
+import GroupsScreen from '../../../screens/GroupsScreen';
 
 /**
  * La lista (index) queda siempre en la base de la pila: si se abre un detalle desde
@@ -6,4 +7,7 @@ import { TabStack } from '../../../components/TabStack';
  */
 export const unstable_settings = { initialRouteName: 'index' };
 
-export default TabStack;
+/** En notebook: la lista de grupos a la izquierda y el grupo elegido a la derecha. */
+export default function GroupsLayout() {
+  return <SplitTabStack list={GroupsScreen} />;
+}

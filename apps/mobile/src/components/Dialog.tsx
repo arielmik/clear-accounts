@@ -10,16 +10,23 @@ import { fonts, radius, space, useTheme } from './theme';
  * Marco de diálogo para los formularios en pantallas grandes: tarjeta centrada sobre
  * la pantalla de atrás (que sigue visible), cierre con la X, tocando afuera o con Esc.
  */
+/** Cierra el diálogo; si se entró directo por la URL (no hay a dónde volver), va al Inicio. */
+function close() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
 export function Dialog({ title, children }: { title?: string; children: ReactNode }) {
   const theme = useTheme();
 
   useEffect(() => {
     if (Platform.OS !== 'web') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && router.canGoBack()) router.back();
+      if (e.key === 'Escape') close();
     };
-    globalThis.addEventListener?.('keydown', onKey);
-    return () => globalThis.removeEventListener?.('keydown', onKey);
+    // En fase de captura: así funciona aunque el foco esté en un campo de texto.
+    globalThis.addEventListener?.('keydown', onKey, true);
+    return () => globalThis.removeEventListener?.('keydown', onKey, true);
   }, []);
 
   return (
@@ -27,7 +34,7 @@ export function Dialog({ title, children }: { title?: string; children: ReactNod
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t.common.cancel}
-        onPress={() => router.back()}
+        onPress={close}
         style={[StyleSheet.absoluteFill, styles.backdrop, { cursor: 'default' } as object]}
       />
       {/* Los formularios con título son cortos: menos alto que el de carga de gastos. */}
@@ -37,7 +44,7 @@ export function Dialog({ title, children }: { title?: string; children: ReactNod
             <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
               {title}
             </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={t.common.cancel} onPress={() => router.back()} hitSlop={8}>
+            <Pressable accessibilityRole="button" accessibilityLabel={t.common.cancel} onPress={close} hitSlop={8}>
               <Ionicons name="close" size={24} color={theme.muted} />
             </Pressable>
           </View>

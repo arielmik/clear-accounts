@@ -1,8 +1,9 @@
-import { router } from 'expo-router';
+import { router, usePathname } from 'expo-router';
 import { useMemo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Avatar } from '../components/Avatar';
 import { Money } from '../components/Money';
+import { openFromList, useInSplit } from '../components/TabStack';
 import { fonts, space, useTheme } from '../components/theme';
 import { groupColorKey, groupColorValue } from '../lib/group-colors';
 import { Button, Card, Empty, ErrorState, Loading, Row, Screen, Title } from '../components/ui';
@@ -17,6 +18,8 @@ export default function Groups() {
   const groups = useGroups();
   const balances = useBalances();
   const refreshAll = useRefreshAll();
+  const inSplit = useInSplit();
+  const pathname = usePathname();
   const shared = (groups.data ?? []).filter((g) => g.kind !== 'personal');
 
   // Todas las monedas con saldo, no solo la del grupo (un gasto en otra moneda no puede quedar oculto).
@@ -32,8 +35,16 @@ export default function Groups() {
         const lines = myBalance.get(g.id) ?? [];
         const shown = lines.length ? lines : [{ currency: g.currency, minor: 0 }];
         return (
-          <Pressable key={g.id} onPress={() => router.push(`/groups/${g.id}`)}>
-            <Card style={{ backgroundColor: groupColorValue(groupColorKey(g), theme) }}>
+          <Pressable key={g.id} onPress={() => openFromList(`/groups/${g.id}`, inSplit)}>
+            <Card
+              style={[
+                { backgroundColor: groupColorValue(groupColorKey(g), theme) },
+                // En lista + detalle, se marca el grupo abierto a la derecha.
+                inSplit
+                  ? { borderWidth: 2, borderColor: pathname === `/groups/${g.id}` ? theme.onGroup : 'transparent' }
+                  : null,
+              ]}
+            >
               <Row style={{ justifyContent: 'space-between', gap: space.md }}>
                 <Avatar path={g.image_path} size={48} name={g.name} />
                 <View style={{ flex: 1 }}>
