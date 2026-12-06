@@ -1,9 +1,9 @@
 import { useMemo } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { space, useTheme } from './theme';
 import { categoryEmoji, categoryIndex } from '../lib/categories';
 import { useCategories } from '../lib/queries';
-import { Chip, ChipRow } from './ui';
+import { Chip, ChipRow, HScroll } from './ui';
 
 /**
  * Selector de categoría en dos niveles: principal y, opcionalmente, subcategoría.
@@ -29,7 +29,7 @@ export function CategoryPicker({
 
   const rootRow =
     variant === 'tiles' ? (
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
+      <HScroll contentContainerStyle={{ gap: space.sm, paddingHorizontal: space.lg }}>
         {index.roots.map((c) => {
           const on = selectedRoot?.id === c.id;
           return (
@@ -57,7 +57,7 @@ export function CategoryPicker({
             </Pressable>
           );
         })}
-      </ScrollView>
+      </HScroll>
     ) : null;
 
   return (

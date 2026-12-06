@@ -2,13 +2,13 @@ import { simplifyDebts } from '@clear-accounts/core';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, MemberAvatar } from '../components/Avatar';
 import { Money } from '../components/Money';
 import { fonts, radius, space, useTheme } from '../components/theme';
 import { CONTENT_MAX } from '../lib/layout';
-import { Button, Card, Centered, Chip, Empty, ErrorState, Input, Label, Loading, Row, Screen, Segmented } from '../components/ui';
+import { Button, Card, Centered, Chip, Empty, ErrorState, HScroll, Input, Label, Loading, Row, Screen, Segmented } from '../components/ui';
 import { categoryEmoji, categoryIndex } from '../lib/categories';
 import { t } from '../i18n';
 import { groupActivity } from '../lib/activity';
@@ -216,7 +216,7 @@ export default function GroupDetailScreen() {
           </View>
         </Row>
         {g.kind !== 'personal' ? (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.md }}>
+          <HScroll contentContainerStyle={{ gap: space.md }}>
             {members.map((m) => {
               const b = balanceLabel(m.id);
               return (
@@ -244,7 +244,7 @@ export default function GroupDetailScreen() {
                 </Pressable>
               );
             })}
-          </ScrollView>
+          </HScroll>
         ) : null}
         {g.kind !== 'personal' ? (
           transfers.length > 0 ? (
