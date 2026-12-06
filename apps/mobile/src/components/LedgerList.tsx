@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { usePathname } from 'expo-router';
 import { Fragment } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { t } from '../i18n';
@@ -9,6 +9,7 @@ import { useTabBase } from '../lib/nav';
 import { useCategories, useGroups } from '../lib/queries';
 import type { LedgerRow } from '../lib/types';
 import { formatMoney } from '../lib/money';
+import { openFromList, useInSplit } from './TabStack';
 import { radius, space, useTheme } from './theme';
 
 /**
@@ -21,6 +22,8 @@ export function LedgerList({ rows, byDay = false }: { rows: readonly LedgerRow[]
   const groups = useGroups();
   const index = categoryIndex(categories.data ?? []);
   const base = useTabBase();
+  const inSplit = useInSplit();
+  const pathname = usePathname();
   if (rows.length === 0) return null;
   const groupById = new Map((groups.data ?? []).map((g) => [g.id, g]));
 
@@ -49,14 +52,26 @@ export function LedgerList({ rows, byDay = false }: { rows: readonly LedgerRow[]
             ) : null}
             <Pressable
               accessibilityRole="button"
-              onPress={() => router.push(`${base}/expense/${r.expense_id}`)}
-              style={({ pressed }) => ({
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space.md,
-                paddingVertical: space.sm,
-                opacity: pressed ? 0.6 : 1,
-              })}
+              onPress={() => openFromList(`${base}/expense/${r.expense_id}`, inSplit)}
+              style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => {
+                // En lista + detalle, se marca el gasto abierto a la derecha (y el que está bajo el mouse).
+                const selected = inSplit && pathname === `${base}/expense/${r.expense_id}`;
+                return {
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingVertical: space.sm,
+                  opacity: pressed ? 0.6 : 1,
+                  ...(inSplit
+                    ? {
+                        marginHorizontal: -space.sm,
+                        paddingHorizontal: space.sm,
+                        borderRadius: radius.md,
+                        backgroundColor: selected ? theme.chip : hovered ? theme.card : 'transparent',
+                      }
+                    : null),
+                };
+              }}
             >
               <View
                 style={{

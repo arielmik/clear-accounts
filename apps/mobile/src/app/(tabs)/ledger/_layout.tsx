@@ -1,4 +1,5 @@
-import { TabStack } from '../../../components/TabStack';
+import { SplitTabStack } from '../../../components/TabStack';
+import LedgerScreen from '../../../screens/LedgerScreen';
 
 /**
  * La lista (index) queda siempre en la base de la pila: si se abre un detalle desde
@@ -6,4 +7,7 @@ import { TabStack } from '../../../components/TabStack';
  */
 export const unstable_settings = { initialRouteName: 'index' };
 
-export default TabStack;
+/** En notebook: la lista de gastos a la izquierda y el detalle a la derecha. */
+export default function LedgerLayout() {
+  return <SplitTabStack list={LedgerScreen} />;
+}

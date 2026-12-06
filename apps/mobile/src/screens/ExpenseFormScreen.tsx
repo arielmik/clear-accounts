@@ -10,6 +10,7 @@ import { CategoryPicker } from '../components/CategoryPicker';
 import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { DateField } from '../components/DateField';
 import { fonts, radius, space, useTheme } from '../components/theme';
+import { CONTENT_MAX } from '../lib/layout';
 import { Button, Chip, ChipRow, ErrorState, Input, Label, Loading, Row, Screen, Segmented } from '../components/ui';
 import { ReceiptThumb } from '../components/Receipt';
 import { t } from '../i18n';
@@ -256,7 +257,7 @@ function ExpenseForm({
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: groupBg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <SafeAreaView edges={['top']} style={{ flex: 1 }}>
-        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1 }}>
+        <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
           {/* Encabezado: cerrar + grupo (tocando se elige otro). */}
           <Row style={{ justifyContent: 'space-between', paddingHorizontal: space.lg, paddingTop: space.sm }}>
             <Pressable accessibilityRole="button" accessibilityLabel={t.common.cancel} onPress={() => router.back()} hitSlop={12}>
@@ -634,6 +635,7 @@ function amountFontSize(text: string): number {
 const noOutline = (Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) as object;
 
 const styles = StyleSheet.create({
+  content: { flexGrow: 1, width: '100%', maxWidth: CONTENT_MAX, alignSelf: 'center' },
   groupPill: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Avatar } from '../components/Avatar';
 import { LedgerList } from '../components/LedgerList';
@@ -13,6 +13,7 @@ import { myDebts, totalsByCurrency } from '../lib/debts';
 import { groupColorKey, groupColorValue } from '../lib/group-colors';
 import { monthSummary, myGroupBalances, type CurrencyBalance, type MonthSummary } from '../lib/home';
 import { formatMoney } from '../lib/money';
+import { useLayout, WIDE_MAX } from '../lib/layout';
 import { useBalances, useCategories, useGroups, useLedger, useProfile, useRefreshAll } from '../lib/queries';
 import { openGroup } from '../lib/nav';
 import type { Category, Group } from '../lib/types';
@@ -63,9 +64,11 @@ export default function HomeScreen() {
 
   const firstName = (profile.data?.display_name ?? '').trim().split(/\s+/)[0] ?? '';
   const defaultCurrency = profile.data?.default_currency ?? 'ARS';
+  // En notebook: resumen a la izquierda, últimos gastos a la derecha.
+  const { split } = useLayout();
 
   return (
-    <Screen onRefresh={refreshAll}>
+    <Screen onRefresh={refreshAll} maxWidth={split ? WIDE_MAX : undefined}>
       <Row style={{ justifyContent: 'space-between' }}>
         <Text style={{ color: theme.text, fontFamily: fonts.display, fontSize: 28, letterSpacing: -0.5 }}>
           {t.home.hello(firstName)}
@@ -75,72 +78,87 @@ export default function HomeScreen() {
         </Pressable>
       </Row>
 
-      <MonthCard
-        loading={ledger.isLoading}
-        summaries={summaries}
-        defaultCurrency={defaultCurrency}
-        now={now}
-        prevMonth={monthName(prevDate)}
-        byId={byId}
-      />
-
-      {pillCurrencies.map((currency) => (
-        <Row key={currency} style={{ gap: space.sm }}>
-          <DebtPill
-            label={t.home.owedToYou}
-            minor={owed[currency] ?? 0}
-            currency={currency}
-            bg={theme.positiveSoft}
-            color={theme.positive}
-            onPress={() => router.push('/debts/owed')}
+      <Columns split={split}>
+        <View style={{ gap: space.lg }}>
+          <MonthCard
+            loading={ledger.isLoading}
+            summaries={summaries}
+            defaultCurrency={defaultCurrency}
+            now={now}
+            prevMonth={monthName(prevDate)}
+            byId={byId}
           />
-          <DebtPill
-            label={t.home.youOwe}
-            minor={owe[currency] ?? 0}
-            currency={currency}
-            bg={theme.negativeSoft}
-            color={owe[currency] ? theme.negative : theme.text}
-            onPress={() => router.push('/debts/owe')}
-          />
-        </Row>
-      ))}
 
-      {groups.data && shared.length === 0 ? (
-        <Card>
-          <Text style={{ color: theme.text, fontSize: 15 }}>{t.home.noGroups}</Text>
-          <Button title={t.groups.new} variant="secondary" onPress={() => router.push('/group-form')} />
-        </Card>
-      ) : shared.length > 0 ? (
-        <View style={{ gap: space.sm }}>
-          <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={{ color: theme.text, fontFamily: fonts.displayBold, fontSize: 17 }}>{t.home.pending}</Text>
-            <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600' }}>
-              {t.home.pendingCount(pending.length, shared.length)}
-            </Text>
-          </Row>
-          {pending.length === 0 ? (
-            <Text style={{ color: theme.muted }}>{t.home.allSettled}</Text>
-          ) : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              {pending.map((g) => (
-                <GroupTile key={g.id} group={g} balances={groupBalance.get(g.id) ?? []} theme={theme} />
-              ))}
+          {pillCurrencies.map((currency) => (
+            <Row key={currency} style={{ gap: space.sm }}>
+              <DebtPill
+                label={t.home.owedToYou}
+                minor={owed[currency] ?? 0}
+                currency={currency}
+                bg={theme.positiveSoft}
+                color={theme.positive}
+                onPress={() => router.push('/debts/owed')}
+              />
+              <DebtPill
+                label={t.home.youOwe}
+                minor={owe[currency] ?? 0}
+                currency={currency}
+                bg={theme.negativeSoft}
+                color={owe[currency] ? theme.negative : theme.text}
+                onPress={() => router.push('/debts/owe')}
+              />
+            </Row>
+          ))}
+
+          {groups.data && shared.length === 0 ? (
+            <Card>
+              <Text style={{ color: theme.text, fontSize: 15 }}>{t.home.noGroups}</Text>
+              <Button title={t.groups.new} variant="secondary" onPress={() => router.push('/group-form')} />
+            </Card>
+          ) : shared.length > 0 ? (
+            <View style={{ gap: space.sm }}>
+              <Row style={{ justifyContent: 'space-between' }}>
+                <Text style={{ color: theme.text, fontFamily: fonts.displayBold, fontSize: 17 }}>{t.home.pending}</Text>
+                <Text style={{ color: theme.muted, fontSize: 13, fontWeight: '600' }}>
+                  {t.home.pendingCount(pending.length, shared.length)}
+                </Text>
+              </Row>
+              {pending.length === 0 ? (
+                <Text style={{ color: theme.muted }}>{t.home.allSettled}</Text>
+              ) : (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                  {pending.map((g) => (
+                    <GroupTile key={g.id} group={g} balances={groupBalance.get(g.id) ?? []} theme={theme} />
+                  ))}
+                </View>
+              )}
             </View>
+          ) : null}
+        </View>
+
+        <View style={{ gap: space.sm }}>
+          <Label>{t.home.recent}</Label>
+          {ledger.error ? (
+            <ErrorState error={ledger.error} onRetry={() => ledger.refetch()} />
+          ) : ledger.data && ledger.data.length === 0 ? (
+            <Empty>{t.home.empty}</Empty>
+          ) : (
+            <LedgerList rows={(ledger.data ?? []).slice(0, split ? 10 : 5)} />
           )}
         </View>
-      ) : null}
-
-      <View style={{ gap: space.sm }}>
-        <Label>{t.home.recent}</Label>
-        {ledger.error ? (
-          <ErrorState error={ledger.error} onRetry={() => ledger.refetch()} />
-        ) : ledger.data && ledger.data.length === 0 ? (
-          <Empty>{t.home.empty}</Empty>
-        ) : (
-          <LedgerList rows={(ledger.data ?? []).slice(0, 5)} />
-        )}
-      </View>
+      </Columns>
     </Screen>
+  );
+}
+
+/** Dos columnas lado a lado en pantallas anchas; una debajo de la otra en el resto. */
+function Columns({ split, children }: { split: boolean; children: [ReactNode, ReactNode] }) {
+  if (!split) return <>{children}</>;
+  return (
+    <View style={{ flexDirection: 'row', gap: space.xl, alignItems: 'flex-start' }}>
+      <View style={{ flex: 1.1, minWidth: 0 }}>{children[0]}</View>
+      <View style={{ flex: 1, minWidth: 0 }}>{children[1]}</View>
+    </View>
   );
 }
 
