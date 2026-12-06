@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { t } from '../i18n';
 import { DIALOG_MAX } from '../lib/layout';
 import { fonts, radius, space, useTheme } from './theme';
@@ -14,6 +14,7 @@ export function Dialog({ title, children }: { title?: string; children: ReactNod
   const theme = useTheme();
 
   useEffect(() => {
+    if (Platform.OS !== 'web') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && router.canGoBack()) router.back();
     };
