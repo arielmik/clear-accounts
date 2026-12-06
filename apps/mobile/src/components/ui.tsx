@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -16,7 +17,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
 import { t } from '../i18n';
-import { CONTENT_MAX } from '../lib/layout';
+import { CONTENT_MAX, useLayout } from '../lib/layout';
 import { fonts, radius, space, useTheme } from './theme';
 
 export function Screen({
@@ -247,17 +248,31 @@ export function Segmented<T extends string>({
   );
 }
 
-export function ChipRow({ children }: { children: ReactNode }) {
+/** En web con mouse (notebook), una fila horizontal no se puede deslizar: no hay gesto para eso. */
+const hasMouse = Platform.OS === 'web' && !!globalThis.matchMedia?.('(pointer: fine)').matches;
+
+/**
+ * Fila que en el celular se desliza de costado. En web con mouse o pantalla grande se
+ * acomoda en varios renglones: si no, los ítems de la punta quedaban cortados e inalcanzables.
+ */
+export function HScroll({
+  children,
+  contentContainerStyle,
+}: {
+  children: ReactNode;
+  contentContainerStyle?: StyleProp<ViewStyle>;
+}) {
+  const { dialogs } = useLayout();
+  if (dialogs || hasMouse) return <View style={[contentContainerStyle, styles.wrap]}>{children}</View>;
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      style={{ flexGrow: 0 }}
-      contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}
-    >
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={contentContainerStyle}>
       {children}
     </ScrollView>
   );
+}
+
+export function ChipRow({ children }: { children: ReactNode }) {
+  return <HScroll contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>{children}</HScroll>;
 }
 
 export function Row({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
@@ -294,6 +309,7 @@ export function Empty({ children }: { children: ReactNode }) {
 const styles = StyleSheet.create({
   screen: { padding: space.lg, gap: space.lg, paddingBottom: 120 },
   centered: { width: '100%', alignSelf: 'center' },
+  wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   title: { fontSize: 30, fontFamily: fonts.display, letterSpacing: -0.5 },
   label: { fontSize: 13, fontWeight: '600', textTransform: 'uppercase', letterSpacing: 0.5 },
   card: { borderRadius: radius.lg, padding: space.lg, gap: space.sm },

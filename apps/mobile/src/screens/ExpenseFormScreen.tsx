@@ -11,7 +11,7 @@ import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { DateField } from '../components/DateField';
 import { fonts, radius, space, useTheme } from '../components/theme';
 import { CONTENT_MAX } from '../lib/layout';
-import { Button, Chip, ChipRow, ErrorState, Input, Label, Loading, Row, Screen, Segmented } from '../components/ui';
+import { Button, Chip, ChipRow, ErrorState, HScroll, Input, Label, Loading, Row, Screen, Segmented } from '../components/ui';
 import { ReceiptThumb } from '../components/Receipt';
 import { t } from '../i18n';
 import { useUserId } from '../lib/auth';
@@ -282,7 +282,7 @@ function ExpenseForm({
           </Row>
 
           {pickingGroup ? (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.sm, padding: space.lg, paddingBottom: 0 }}>
+            <HScroll contentContainerStyle={{ gap: space.sm, padding: space.lg, paddingBottom: 0 }}>
               {groups.map((g) => {
                 const on = g.id === group.id;
                 return (
@@ -321,7 +321,7 @@ function ExpenseForm({
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </HScroll>
           ) : null}
 
           {/* 1. Monto: lo primero y lo más grande. */}
@@ -421,7 +421,7 @@ function ExpenseForm({
             {!isPersonal ? (
               <>
                 <Label>{t.expense.paidBy}</Label>
-                <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.md }}>
+                <HScroll contentContainerStyle={{ gap: space.md }}>
                   {members.map((m) => (
                     <PersonToggle
                       key={m.id}
@@ -431,7 +431,7 @@ function ExpenseForm({
                       onPress={() => choosePayer(m.id)}
                     />
                   ))}
-                </ScrollView>
+                </HScroll>
 
                 <Label>{t.expense.split}</Label>
                 <Segmented
@@ -441,7 +441,7 @@ function ExpenseForm({
                 />
 
                 {form.splitType === 'equal' ? (
-                  <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={{ gap: space.md }}>
+                  <HScroll contentContainerStyle={{ gap: space.md }}>
                     {members.map((m) => {
                       const on = form.participants.includes(m.id);
                       const share = preview.perMember[m.id];
@@ -457,7 +457,7 @@ function ExpenseForm({
                         />
                       );
                     })}
-                  </ScrollView>
+                  </HScroll>
                 ) : (
                   <View style={{ gap: space.sm }}>
                     {members.map((m) => {
