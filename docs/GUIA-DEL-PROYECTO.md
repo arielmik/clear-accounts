@@ -253,7 +253,7 @@ Expo Router convierte la estructura de carpetas en navegación:
 | `(tabs)/ledger/` | Mis gastos. |
 | `(tabs)/profile/` | Perfil, Mis categorías y Mis medios de pago. |
 | `expense-form.tsx`, `group-form.tsx`, `settle-form.tsx`, `invite.tsx` | Modales (se abren encima). |
-| `join/[token].tsx` | Se abre con el link de invitación `clearaccounts://join/<token>`. |
+| `join/[token].tsx` | Se abre con el link de invitación `clearaccounts://join/<token>`. Muestra el grupo y quién invita, y solo une al grupo si la persona confirma. |
 
 Convenciones de nombres:
 - **`(nombre)`** entre paréntesis: agrupa rutas sin aparecer en la URL.
