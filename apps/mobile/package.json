@@ -45,7 +45,7 @@
     "test": "vitest run",
     "lint": "expo lint",
     "build:android": "npx eas-cli@latest build --platform android --profile preview",
-    "publish": "npx eas-cli@latest update --channel preview --environment preview --platform android --private-key-path \"${CODE_SIGNING_KEY_PATH:?Falta CODE_SIGNING_KEY_PATH: las actualizaciones se firman. Publicá desde GitHub Actions (Publicar actualización)}\""
+    "publish": ": \"${GITHUB_ACTIONS:?Las actualizaciones se publican desde GitHub Actions (Publicar actualización), no desde una computadora}\" && npx eas-cli@latest update --channel preview --environment preview --platform android"
   },
   "private": true
 }
