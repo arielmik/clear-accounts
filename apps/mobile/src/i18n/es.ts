@@ -48,6 +48,10 @@ export const es = {
     CANNOT_LEAVE_PERSONAL: 'El grupo personal no se puede abandonar.',
     EXPENSE_NOT_EDITABLE: 'Este gasto ya no se puede editar (puede que lo hayan borrado).',
     INVITE_INVALID: 'La invitación no es válida o ya venció.',
+    NOT_OWNER: 'Solo quien administra el grupo puede hacer esto.',
+    CANNOT_REMOVE_OWNER: 'No se puede quitar a quien administra el grupo.',
+    LAST_REGISTERED_MEMBER: 'Sos la única persona con cuenta en el grupo: en lugar de salir, eliminalo.',
+    GROUP_IMMUTABLE: 'Un gasto o pago no se puede pasar a otro grupo.',
     INVITE_ALREADY_CLAIMED: 'Esta invitación ya fue usada. Pedile una nueva a quien te invitó.',
     INVALID_NAME: 'El nombre no puede estar vacío.',
     NOT_A_MEMBER: 'Ya no sos miembro de este grupo.',
@@ -224,6 +228,10 @@ export const es = {
     registerPayment: 'Registrar otro pago',
     deleteGroup: 'Eliminar grupo',
     deleteGroupHint: 'Se puede eliminar cuando todos los saldos están en cero.',
+    leave: 'Salir del grupo',
+    leaveHint: 'Para salir, primero tu saldo en el grupo tiene que quedar en cero.',
+    confirmLeave: (name: string) =>
+      `¿Salir de "${name}"? Tus gastos anteriores se conservan y podés volver con una invitación.`,
     confirmDeleteGroup: (name: string) =>
       `¿Eliminar "${name}" para todos los miembros? Los gastos van a seguir contando en el registro personal de cada uno.`,
     paymentRow: (from: string, to: string, fromIsMe = false, toIsMe = false) =>
