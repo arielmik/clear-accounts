@@ -1117,3 +1117,64 @@ describe('seguridad: roles en los grupos y autoría', () => {
     expect(Number(r.days)).toBeLessThanOrEqual(14.001);
   });
 });
+
+describe('seguridad: tokens de push', () => {
+  const JUAN = '00000000-0000-0000-0000-000000000021';
+  const KARA = '00000000-0000-0000-0000-000000000022';
+  const tok = (s: string) => `ExponentPushToken[${s}]`;
+  const register = (userId: string, token: string) =>
+    as(userId, (tx) => tx.query(`select register_push_token($1, 'android')`, [token]));
+  const owner = async (token: string) =>
+    (await db.query<{ user_id: string }>('select user_id from push_tokens where token = $1', [token])).rows[0]?.user_id;
+
+  beforeAll(async () => {
+    await db.query(
+      `insert into auth.users (id, email, raw_user_meta_data) values
+       ($1, 'juan@example.com', '{"display_name":"Juan"}'),
+       ($2, 'kara@example.com', '{"display_name":"Kara"}')`,
+      [JUAN, KARA],
+    );
+  });
+
+  it('rechaza tokens que no son de Expo', async () => {
+    for (const bad of ['hola', 'ExponentPushToken[]', 'ExponentPushToken[a b]', `${tok('x')}extra`]) {
+      await expect(register(JUAN, bad)).rejects.toThrow(/INVALID_PUSH_TOKEN/);
+    }
+    await register(JUAN, 'ExpoPushToken[nuevoFormato_1-2]');
+    expect(await owner('ExpoPushToken[nuevoFormato_1-2]')).toBe(JUAN);
+  });
+
+  it('volver a registrar el propio token no cuenta como quitárselo a otro', async () => {
+    for (let i = 0; i < 6; i++) await register(JUAN, tok('juan-celu'));
+    expect(await owner(tok('juan-celu'))).toBe(JUAN);
+  });
+
+  it('quitarle tokens a otros usuarios tiene un límite diario', async () => {
+    for (const s of ['v1', 'v2', 'v3', 'v4']) await register(JUAN, tok(s));
+    for (const s of ['v1', 'v2', 'v3']) await register(KARA, tok(s));
+    expect(await owner(tok('v3'))).toBe(KARA);
+    await expect(register(KARA, tok('v4'))).rejects.toThrow(/PUSH_TOKEN_RATE_LIMIT/);
+    expect(await owner(tok('v4'))).toBe(JUAN);
+    // La víctima lo recupera al abrir la app; registrar tokens nuevos no cuenta para el límite.
+    await register(JUAN, tok('v1'));
+    expect(await owner(tok('v1'))).toBe(JUAN);
+    await register(KARA, tok('kara-nuevo'));
+    expect(await owner(tok('kara-nuevo'))).toBe(KARA);
+  });
+
+  it('cada usuario guarda como máximo 10 dispositivos: se van los más viejos', async () => {
+    await db.query('delete from push_tokens where user_id = $1', [KARA]);
+    for (let i = 0; i < 12; i++) {
+      await register(KARA, tok(`k${i}`));
+      await db.query(`update push_tokens set updated_at = now() - make_interval(mins => $2) where token = $1`, [tok(`k${i}`), 100 - i]);
+    }
+    const r = await db.query<{ token: string }>('select token from push_tokens where user_id = $1 order by token', [KARA]);
+    expect(r.rows).toHaveLength(10);
+    expect(r.rows.map((x) => x.token)).not.toContain(tok('k0'));
+    expect(r.rows.map((x) => x.token)).not.toContain(tok('k1'));
+  });
+
+  it('la app no puede leer el registro de tokens quitados', async () => {
+    await expect(as(JUAN, (tx) => tx.query('select * from push_token_takeovers'))).rejects.toThrow(/permission denied/);
+  });
+});

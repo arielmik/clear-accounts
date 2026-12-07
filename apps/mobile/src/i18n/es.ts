@@ -60,6 +60,8 @@ export const es = {
     CANNOT_REMOVE_OWNER: 'No se puede quitar a quien administra el grupo.',
     LAST_REGISTERED_MEMBER: 'Sos la única persona con cuenta en el grupo: en lugar de salir, eliminalo.',
     GROUP_IMMUTABLE: 'Un gasto o pago no se puede pasar a otro grupo.',
+    INVALID_PUSH_TOKEN: 'No se pudieron activar las notificaciones en este dispositivo.',
+    PUSH_TOKEN_RATE_LIMIT: 'Demasiados cambios de cuenta en este dispositivo. Probá de nuevo mañana.',
     INVITE_ALREADY_CLAIMED: 'Esta invitación ya fue usada. Pedile una nueva a quien te invitó.',
     INVALID_NAME: 'El nombre no puede estar vacío.',
     NOT_A_MEMBER: 'Ya no sos miembro de este grupo.',
