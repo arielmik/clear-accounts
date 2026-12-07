@@ -48,6 +48,7 @@ export const es = {
     CANNOT_LEAVE_PERSONAL: 'El grupo personal no se puede abandonar.',
     EXPENSE_NOT_EDITABLE: 'Este gasto ya no se puede editar (puede que lo hayan borrado).',
     INVITE_INVALID: 'La invitación no es válida o ya venció.',
+    INVITE_ALREADY_CLAIMED: 'Esta invitación ya fue usada. Pedile una nueva a quien te invitó.',
     INVALID_NAME: 'El nombre no puede estar vacío.',
     NOT_A_MEMBER: 'Ya no sos miembro de este grupo.',
     INVALID_IMAGE_PATH: 'No se pudo asignar la imagen.',
@@ -315,9 +316,16 @@ export const es = {
   },
   join: {
     title: 'Invitación',
-    joining: 'Uniéndote al grupo…',
     loginFirst: 'Ingresá o creá tu cuenta para unirte al grupo.',
     invalid: 'La invitación no es válida o ya venció.',
+    invitedBy: (name: string) => `${name} te invitó a sumarte al grupo`,
+    members: (n: number) => (n === 1 ? '1 miembro' : `${n} miembros`),
+    claimAs: (name: string) => `Vas a ocupar el lugar de «${name}», con sus gastos y saldos.`,
+    trustHint: 'Unite solo si conocés a quien te invitó: los miembros del grupo van a ver tu nombre y tu foto, y pueden cargarte gastos.',
+    accept: 'Unirme al grupo',
+    alreadyMember: 'Ya sos parte de este grupo.',
+    openGroup: 'Abrir el grupo',
+    decline: 'No, gracias',
   },
 };
 

@@ -156,6 +156,23 @@ export async function createInvite(groupId: string, userId: string): Promise<str
   return row.token;
 }
 
+export interface InvitePreview {
+  group_name: string;
+  inviter_name: string;
+  member_count: number;
+  already_member: boolean;
+  /** Si la invitación es para ocupar el lugar de un invitado sin cuenta, su nombre. */
+  claim_name: string | null;
+}
+
+/** Datos de la invitación para mostrarlos antes de aceptarla (no une al grupo). */
+export async function previewInvite(token: string): Promise<InvitePreview> {
+  const rows = unwrap(await supabase.rpc('preview_invite', { p_token: token })) as InvitePreview[];
+  const row = rows[0];
+  if (!row) throw new Error('INVITE_INVALID');
+  return row;
+}
+
 export async function acceptInvite(token: string): Promise<string> {
   return unwrap(await supabase.rpc('accept_invite', { p_token: token })) as string;
 }

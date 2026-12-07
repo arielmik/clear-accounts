@@ -884,3 +884,101 @@ describe('varias monedas', () => {
     await expect(expense('usd', 100)).rejects.toThrow(/expenses_currency_iso/);
   });
 });
+
+describe('seguridad: invitaciones y miembros de otros grupos', () => {
+  // Eva no pertenece a "Fortaleza"; conoce el id de un invitado (como un ex-miembro).
+  const EVA2 = '00000000-0000-0000-0000-0000000000e2';
+  let fortId: string;
+  let fortAnaM: string;
+  let guestM: string;
+  let evaGroup: string;
+  let evaM: string;
+
+  beforeAll(async () => {
+    await db.query(`insert into auth.users (id, email, raw_user_meta_data) values ($1, 'eva2@example.com', '{"display_name":"Eva 2"}')`, [EVA2]);
+    fortId = await as(ANA, async (tx) => (await tx.query<{ id: string }>(`select create_group('Fortaleza', 'home', 'ARS') as id`)).rows[0]!.id);
+    fortAnaM = await memberId(fortId, ANA);
+    guestM = await as(ANA, async (tx) =>
+      (await tx.query<{ id: string }>(`insert into group_members (group_id, display_name) values ($1, 'Abuela') returning id`, [fortId])).rows[0]!.id,
+    );
+    evaGroup = await as(EVA, async (tx) => (await tx.query<{ id: string }>(`select create_group('Trampa', 'other', 'ARS') as id`)).rows[0]!.id);
+    evaM = await memberId(evaGroup, EVA);
+  });
+
+  const visibleGroups = async (userId: string) =>
+    (await as(userId, (tx) => tx.query<{ name: string }>('select name from groups order by name'))).rows.map((r) => r.name);
+
+  it('no se puede crear una invitación que reclame a un miembro de otro grupo', async () => {
+    await expect(
+      as(EVA, (tx) =>
+        tx.query(`insert into group_invites (group_id, created_by, member_id) values ($1, $2, $3)`, [evaGroup, EVA, guestM]),
+      ),
+    ).rejects.toThrow(/row-level security/);
+  });
+
+  it('aunque exista una invitación así, accept_invite no entrega el miembro ajeno', async () => {
+    // Se fuerza la fila saltando RLS (como si viniera de datos viejos).
+    const token = (
+      await db.query<{ token: string }>(
+        `insert into group_invites (group_id, created_by, member_id) values ($1, $2, $3) returning token`,
+        [evaGroup, EVA, guestM],
+      )
+    ).rows[0]!.token;
+    await expect(as(EVA2, (tx) => tx.query('select accept_invite($1)', [token]))).rejects.toThrow(/INVITE_ALREADY_CLAIMED/);
+    expect(await visibleGroups(EVA2)).not.toContain('Fortaleza');
+    const r = await db.query<{ user_id: string | null }>('select user_id from group_members where id = $1', [guestM]);
+    expect(r.rows[0]!.user_id).toBeNull();
+  });
+
+  it('una invitación legítima sí reclama al invitado de su propio grupo', async () => {
+    const token = await as(ANA, async (tx) =>
+      (await tx.query<{ token: string }>(
+        `insert into group_invites (group_id, created_by, member_id) values ($1, $2, $3) returning token`,
+        [fortId, ANA, guestM],
+      )).rows[0]!.token,
+    );
+    const preview = await as(EVA2, async (tx) => (await tx.query<{ group_name: string; inviter_name: string; member_count: number; already_member: boolean; claim_name: string }>('select * from preview_invite($1)', [token])).rows[0]!);
+    expect(preview).toEqual({ group_name: 'Fortaleza', inviter_name: 'Ana', member_count: 2, already_member: false, claim_name: 'Abuela' });
+    await as(EVA2, (tx) => tx.query('select accept_invite($1)', [token]));
+    expect(await visibleGroups(EVA2)).toContain('Fortaleza');
+  });
+
+  it('preview_invite rechaza tokens inválidos y no se puede usar sin sesión', async () => {
+    await expect(as(EVA, (tx) => tx.query(`select * from preview_invite('no-existe')`))).rejects.toThrow(/INVITE_INVALID/);
+    await expect(
+      db.transaction(async (tx) => {
+        await tx.query('set local role anon');
+        await tx.query(`select * from preview_invite('no-existe')`);
+      }),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('no se puede cargar en un gasto a un miembro de un grupo que no veo', async () => {
+    await expect(
+      as(EVA, (tx) =>
+        tx.query('select save_expense($1)', [
+          {
+            group_id: evaGroup,
+            description: 'Deuda falsa',
+            amount_minor: 1000,
+            currency: 'ARS',
+            payers: [{ member_id: evaM, amount_minor: 1000 }],
+            shares: [{ member_id: fortAnaM, amount_minor: 1000 }],
+          },
+        ]),
+      ),
+    ).rejects.toThrow(/FOREIGN_MEMBER/);
+  });
+
+  it('no se puede registrar un pago con un miembro de un grupo que no veo', async () => {
+    await expect(
+      as(EVA, (tx) =>
+        tx.query(
+          `insert into settlements (group_id, from_member_id, to_member_id, amount_minor, currency, created_by)
+           values ($1, $2, $3, 500, 'ARS', $4)`,
+          [evaGroup, fortAnaM, evaM, EVA],
+        ),
+      ),
+    ).rejects.toThrow(/FOREIGN_MEMBER/);
+  });
+});
