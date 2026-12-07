@@ -43,7 +43,11 @@ Deno.serve(async (req) => {
   if (typeof expense_id !== 'string') return json(400, { error: 'MISSING_EXPENSE_ID' });
 
   const { data, error } = await admin.rpc('claim_expense_push', { p_expense_id: expense_id, p_actor: auth.user.id });
-  if (error) return json(500, { error: error.message });
+  if (error) {
+    // El detalle queda en los logs de la función; al cliente no se le muestra el interno.
+    console.error('claim_expense_push', error);
+    return json(500, { error: 'CLAIM_FAILED' });
+  }
   const targets = (data ?? []) as Target[];
   if (targets.length === 0) return json(200, { sent: 0 });
 
@@ -62,7 +66,10 @@ Deno.serve(async (req) => {
     body: JSON.stringify(messages),
   });
   const result = await res.json().catch(() => null);
-  if (!res.ok) return json(502, { error: 'EXPO_PUSH_FAILED', detail: result });
+  if (!res.ok) {
+    console.error('expo push send', res.status, result);
+    return json(502, { error: 'EXPO_PUSH_FAILED' });
+  }
 
   // Tokens de apps desinstaladas o con permisos revocados: se borran para no reintentar.
   const tickets: { status: string; details?: { error?: string } }[] = result?.data ?? [];

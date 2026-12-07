@@ -1,0 +1,35 @@
+# Dependabot: PRs automáticos con actualizaciones de dependencias.
+# Las de seguridad llegan apenas se publica el aviso; las de versión, una vez por semana y
+# agrupadas para no llenar el repo de PRs. Cada PR pasa por el CI antes de mergear.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      dev:
+        dependency-type: development
+        update-types: [minor, patch]
+      prod:
+        dependency-type: production
+        update-types: [patch]
+    ignore:
+      # Expo y React Native se actualizan juntos con `npx expo install --fix` al cambiar de
+      # SDK (cambia la parte nativa: requiere APK nuevo). Dependabot solo avisa parches de seguridad.
+      - dependency-name: "expo*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: "react-native*"
+        update-types: [version-update:semver-major, version-update:semver-minor]
+      - dependency-name: "react"
+        update-types: [version-update:semver-major]
+      - dependency-name: "react-dom"
+        update-types: [version-update:semver-major]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday

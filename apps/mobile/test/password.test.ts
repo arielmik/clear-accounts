@@ -1,3 +1,4 @@
+/// <reference types="node" />  // Buffer y node:crypto: solo en los tests, la app no corre en Node
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import { meetsPasswordRules, passwordChecks, pwnedCount, sha1Hex } from '../src/lib/password';
