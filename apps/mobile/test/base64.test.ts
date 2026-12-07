@@ -1,3 +1,4 @@
+/// <reference types="node" />  // Buffer y node:crypto: solo en los tests, la app no corre en Node
 import { describe, expect, it } from 'vitest';
 import { base64ToArrayBuffer } from '../src/lib/base64';
 
