@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase';
 import { space, useTheme } from './theme';
 import { Body, Button, Input, PasswordInput } from './ui';
 import { deviceCurrency } from '../lib/currencies';
+import { meetsPasswordRules, pwnedCount } from '../lib/password';
+import { PasswordRules } from './PasswordRules';
 
 type Mode = 'signIn' | 'signUp' | 'forgot' | 'reset';
 
@@ -27,9 +29,20 @@ export function AuthForm() {
     }
   }
 
+  /** Para contraseñas nuevas: frena las que aparecen en filtraciones conocidas. */
+  async function rejectIfLeaked(): Promise<boolean> {
+    const count = await pwnedCount(password);
+    if (count && count > 0) {
+      setMessage({ kind: 'error', text: t.auth.leakedPassword(count) });
+      return true;
+    }
+    return false;
+  }
+
   async function submit() {
     setLoading(true);
     setMessage(null);
+    if (mode === 'signUp' && (await rejectIfLeaked())) return setLoading(false);
     const { data, error } =
       mode === 'signIn'
         ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
@@ -59,6 +72,7 @@ export function AuthForm() {
   async function resetPassword() {
     setLoading(true);
     setMessage(null);
+    if (await rejectIfLeaked()) return setLoading(false);
     const verified = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'recovery' });
     if (verified.error) {
       setLoading(false);
@@ -80,6 +94,7 @@ export function AuthForm() {
       keyboardType="email-address"
     />
   );
+  const rules = <PasswordRules password={password} />;
   const feedback = message ? (
     <Text style={{ color: message.kind === 'error' ? theme.negative : theme.muted }}>{message.text}</Text>
   ) : null;
@@ -117,12 +132,13 @@ export function AuthForm() {
           autoComplete="new-password"
           textContentType="newPassword"
         />
+        {rules}
         {feedback}
         <Button
           title={t.auth.resetPassword}
           onPress={resetPassword}
           loading={loading}
-          disabled={code.length < 6 || password.length < 6}
+          disabled={code.length < 6 || !meetsPasswordRules(password)}
         />
         <Button title={t.auth.resendCode} variant="secondary" onPress={sendCode} disabled={loading} />
         <Button title={t.auth.backToSignIn} variant="secondary" onPress={() => go('signIn')} />
@@ -140,12 +156,15 @@ export function AuthForm() {
         onChangeText={setPassword}
         autoComplete={mode === 'signUp' ? 'new-password' : 'password'}
       />
+      {mode === 'signUp' ? rules : null}
       {feedback}
       <Button
         title={mode === 'signIn' ? t.auth.signIn : t.auth.signUp}
         onPress={submit}
         loading={loading}
-        disabled={!email || password.length < 6 || (mode === 'signUp' && !name.trim())}
+        // Para ingresar alcanza con algo escrito: las cuentas anteriores a las reglas nuevas
+        // pueden tener contraseñas más cortas, y el servidor las sigue aceptando.
+        disabled={!email || !password || (mode === 'signUp' && (!name.trim() || !meetsPasswordRules(password)))}
       />
       {mode === 'signIn' ? (
         <Text
