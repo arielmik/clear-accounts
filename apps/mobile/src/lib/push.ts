@@ -2,7 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { supabase } from './supabase';
 import { openGroupExpense } from './nav';
 
@@ -66,6 +66,16 @@ export async function enablePush(): Promise<boolean> {
   return true;
 }
 
+/**
+ * Vuelve a registrar el token sin pedir permiso. Si otra cuenta se quedó con el token de
+ * este celular, así lo recupera (ver V10 en la migración de seguridad de push).
+ */
+async function refreshPush(): Promise<void> {
+  if (!supported || !(await readPref())) return;
+  const token = await deviceToken(false);
+  if (token) await supabase.rpc('register_push_token', { p_token: token, p_platform: Platform.OS });
+}
+
 /** Desactiva las push en este dispositivo (para la cuenta actual). */
 export async function disablePush(): Promise<void> {
   if (!supported) return;
@@ -104,6 +114,15 @@ export function usePushSetup(signedIn: boolean) {
   useEffect(() => {
     if (!supported || !signedIn) return;
     readPref().then((pref) => (pref ? enablePush().catch(() => {}) : undefined));
+
+    // Al volver a primer plano se re-registra, como mucho una vez cada 10 minutos.
+    let last = Date.now();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active' || Date.now() - last < 10 * 60_000) return;
+      last = Date.now();
+      refreshPush().catch(() => {});
+    });
+    return () => sub.remove();
   }, [signedIn]);
 
   useEffect(() => {
