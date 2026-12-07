@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { Avatar } from '../components/Avatar';
+import { PasswordRules } from '../components/PasswordRules';
 import { CurrencyPickerModal } from '../components/CurrencyPicker';
 import { SettingsRow, SettingsSection } from '../components/SettingsRow';
 import { fonts, space, useTheme } from '../components/theme';
@@ -18,6 +19,7 @@ import { useAvatars, useInvalidateGroups, useProfile, useRefreshAll, useSetMyCur
 import { disablePush, enablePush, signOut, usePushEnabled } from '../lib/push';
 import { supabase } from '../lib/supabase';
 import { buildInfo } from '../lib/updates';
+import { meetsPasswordRules, pwnedCount } from '../lib/password';
 
 type Status = { kind: 'ok' | 'error'; text: string } | null;
 /** Qué ajuste está abierto para editar (uno a la vez). */
@@ -126,6 +128,11 @@ export default function ProfileScreen() {
   async function savePassword() {
     setSavingPassword(true);
     setPasswordStatus(null);
+    const leaks = await pwnedCount(password);
+    if (leaks && leaks > 0) {
+      setSavingPassword(false);
+      return setPasswordStatus({ kind: 'error', text: t.auth.leakedPassword(leaks) });
+    }
     const { error } = await supabase.auth.updateUser({ password });
     setSavingPassword(false);
     if (error) return setPasswordStatus({ kind: 'error', text: friendlyError(error) });
@@ -235,8 +242,14 @@ export default function ProfileScreen() {
             textContentType="newPassword"
             autoFocus
           />
+          <PasswordRules password={password} />
           {statusText(passwordStatus)}
-          <Button title={t.profile.changePassword} onPress={savePassword} loading={savingPassword} disabled={password.length < 6} />
+          <Button
+            title={t.profile.changePassword}
+            onPress={savePassword}
+            loading={savingPassword}
+            disabled={!meetsPasswordRules(password)}
+          />
         </SettingsRow>
       </SettingsSection>
 
