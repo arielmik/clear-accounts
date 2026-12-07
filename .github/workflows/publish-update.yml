@@ -1,12 +1,15 @@
-# Publica una actualización OTA (EAS Update) FIRMADA al canal preview.
+# Publica una actualización OTA (EAS Update) al canal preview.
 #
-# Las apps compiladas con certs/certificate.pem solo aceptan actualizaciones firmadas con
-# la clave privada correspondiente, que vive únicamente en el secreto
-# CODE_SIGNING_PRIVATE_KEY de este repositorio. Así, robar la cuenta de Expo no alcanza
-# para mandar código a los celulares: también hace falta GitHub.
+# Es el único camino para publicar: `npm run publish` fuera de GitHub Actions se niega a
+# correr. Así cada actualización pasa por main, typecheck y tests, y queda registrada acá.
+#
+# Firma de actualizaciones (V4): pendiente. EAS solo publica updates firmados con el plan
+# Production o Enterprise. El certificado está en certs/certificate.pem y la clave privada
+# en el respaldo del dueño; para activarla: agregar codeSigningCertificate/Metadata en
+# app.json, el secreto CODE_SIGNING_PRIVATE_KEY, --private-key-path acá, y un APK nuevo.
 #
 # Uso: Actions → "Publicar actualización" → Run workflow (solo desde main).
-# Secretos requeridos: EXPO_TOKEN (token de robot de Expo) y CODE_SIGNING_PRIVATE_KEY.
+# Secreto requerido: EXPO_TOKEN (token de robot de Expo).
 name: Publicar actualización
 
 on:
@@ -38,17 +41,13 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-      - name: Publicar firmado
+      - name: Publicar
         working-directory: apps/mobile
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
-          CODE_SIGNING_PRIVATE_KEY: ${{ secrets.CODE_SIGNING_PRIVATE_KEY }}
           MESSAGE: ${{ inputs.message }}
         run: |
-          if [ -z "$EXPO_TOKEN" ] || [ -z "$CODE_SIGNING_PRIVATE_KEY" ]; then
-            echo "::error::Faltan los secretos EXPO_TOKEN y/o CODE_SIGNING_PRIVATE_KEY"; exit 1
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::Falta el secreto EXPO_TOKEN"; exit 1
           fi
-          umask 077
-          printf '%s\n' "$CODE_SIGNING_PRIVATE_KEY" > "$RUNNER_TEMP/private-key.pem"
-          trap 'rm -f "$RUNNER_TEMP/private-key.pem"' EXIT
-          CODE_SIGNING_KEY_PATH="$RUNNER_TEMP/private-key.pem" npm run publish -- --message "$MESSAGE" --non-interactive
+          npm run publish -- --message "$MESSAGE" --non-interactive

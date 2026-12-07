@@ -174,7 +174,7 @@ Supabase es un "backend como servicio": te da una base de datos Postgres con tod
 | Herramienta | Qué es | Para qué se usa acá |
 |---|---|---|
 | **EAS Build** | Servicio de Expo que compila la app en la nube. | Genera el APK de Android (`npm run build:android`). |
-| **EAS Update** | Envía cambios de JavaScript a apps ya instaladas ("over the air", OTA). | Workflow **Publicar actualización** de GitHub Actions: el celular baja el código nuevo, **firmado**, al abrir la app. |
+| **EAS Update** | Envía cambios de JavaScript a apps ya instaladas ("over the air", OTA). | Workflow **Publicar actualización** de GitHub Actions: el celular baja el código nuevo al abrir la app. |
 | **Fingerprint / runtime** | Una "huella" calculada a partir de la parte nativa de la app. | Decide si un update OTA es compatible con el APK instalado. Si cambia la huella, hace falta un APK nuevo. |
 | **Cloudflare Workers** | Hosting en la red de Cloudflare (acá, solo archivos estáticos). | Sirve `web/invite/public/`: el link `https://…/j/<token>` abre la app o lleva a la descarga. |
 
@@ -602,7 +602,7 @@ Hay **tres tipos de cambio** y cada uno viaja por un camino distinto:
 ```mermaid
 flowchart TD
     C{"¿Qué cambiaste?"}
-    C -- "Código JS/TS, textos, estilos" --> OTA["GitHub Actions → Publicar actualización<br/>(EAS Update firmado)"]
+    C -- "Código JS/TS, textos, estilos" --> OTA["GitHub Actions → Publicar actualización<br/>(EAS Update)"]
     OTA --> CEL1["📱 El celular lo baja al abrir la app<br/>y muestra un aviso para aplicarlo"]
     C -- "Librería nativa nueva,<br/>íconos, permisos, app.json" --> APK["npm run build:android<br/>(EAS Build)"]
     APK --> CEL2["📱 Hay que instalar el APK nuevo<br/>+ actualizar DOWNLOAD_URL en web/invite/join.html"]
@@ -618,7 +618,7 @@ flowchart TD
 
 ¿Cómo sé si alcanza con OTA? La **huella (fingerprint)** lo decide sola: si el cambio toca la parte nativa, la huella cambia y el update OTA no se aplica a los APK viejos. Regla práctica: si instalaste una librería con `npx expo install` o tocaste `app.json`, compilá APK.
 
-> 🔏 **Las actualizaciones van firmadas.** Desde la versión con `certs/certificate.pem`, la app solo acepta actualizaciones firmadas con la clave privada, que vive únicamente en el secreto `CODE_SIGNING_PRIVATE_KEY` de GitHub (y en la copia de respaldo del dueño). Así, robar la cuenta de Expo no alcanza para mandar código a los celulares. `npm run publish` local se niega a correr sin `CODE_SIGNING_KEY_PATH`. **Si la clave se pierde**, no se pueden actualizar esos APK por el aire: hay que generar otra y distribuir un APK nuevo.
+> 🔐 **Solo se publica desde GitHub Actions.** `npm run publish` local se niega a correr: así cada actualización pasa por `main`, typecheck y tests, y queda registrada. Protegé la cuenta de Expo con 2FA: quien la controle puede mandar código a los celulares. **La firma de actualizaciones** (que cerraría también ese hueco) está preparada (`certs/certificate.pem`, clave privada en el respaldo del dueño) pero apagada, porque EAS la exige con el plan Production o Enterprise.
 
 > ⚠️ **Orden con la base de datos:** primero se aplica la migración, después se publica la app que la usa. Al revés, la app nueva pediría columnas que todavía no existen.
 

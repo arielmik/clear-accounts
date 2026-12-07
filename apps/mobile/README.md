@@ -71,15 +71,12 @@ Al terminar, EAS muestra un link para descargar e instalar el APK en el celular.
 
 ### Publicar cambios por el aire (lo habitual)
 
-Las actualizaciones van **firmadas**: la app solo acepta las firmadas con la clave privada de
-`certs/certificate.pem`. Se publican desde GitHub → Actions → **Publicar actualización** →
-Run workflow (solo desde `main`), que usa los secretos `EXPO_TOKEN` y `CODE_SIGNING_PRIVATE_KEY`.
+Se publican solo desde GitHub → Actions → **Publicar actualización** → Run workflow
+(desde `main`), que corre typecheck y tests antes y usa el secreto `EXPO_TOKEN` (token de
+robot de Expo). `npm run publish` en una computadora se niega a correr a propósito.
 
-Para publicar desde tu computadora, con la copia de respaldo de la clave:
-
-```bash
-CODE_SIGNING_KEY_PATH=/ruta/a/private-key.pem npm run publish -- --message "Qué cambió"
-```
+La firma de actualizaciones está preparada pero apagada: EAS la exige con el plan Production
+o Enterprise. Ver el comentario en `.github/workflows/publish-update.yml` para activarla.
 
 ### Versión web (EAS Hosting)
 
