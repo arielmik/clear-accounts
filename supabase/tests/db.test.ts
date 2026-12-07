@@ -982,3 +982,138 @@ describe('seguridad: invitaciones y miembros de otros grupos', () => {
     ).rejects.toThrow(/FOREIGN_MEMBER/);
   });
 });
+
+describe('seguridad: roles en los grupos y autoría', () => {
+  // Gio es dueño de "Club"; Hugo e Ire son miembros con cuenta; "Tío" es un invitado sin cuenta.
+  const GIO = '00000000-0000-0000-0000-000000000011';
+  const HUGO = '00000000-0000-0000-0000-000000000012';
+  const IRE = '00000000-0000-0000-0000-000000000013';
+  let club: string;
+  let gioM: string;
+  let hugoM: string;
+  let ireM: string;
+
+  async function joinWithInvite(groupId: string, owner: string, userId: string) {
+    const token = await as(owner, async (tx) =>
+      (await tx.query<{ token: string }>(`insert into group_invites (group_id, created_by) values ($1, $2) returning token`, [groupId, owner])).rows[0]!.token,
+    );
+    await as(userId, (tx) => tx.query('select accept_invite($1)', [token]));
+  }
+  const role = async (id: string) => (await db.query<{ role: string }>('select role from group_members where id = $1', [id])).rows[0]!.role;
+  const sees = async (userId: string, groupId: string) =>
+    (await as(userId, (tx) => tx.query('select 1 from groups where id = $1', [groupId]))).rows.length > 0;
+
+  beforeAll(async () => {
+    await db.query(
+      `insert into auth.users (id, email, raw_user_meta_data) values
+       ($1, 'gio@example.com', '{"display_name":"Gio"}'),
+       ($2, 'hugo@example.com', '{"display_name":"Hugo"}'),
+       ($3, 'ire@example.com', '{"display_name":"Ire"}')`,
+      [GIO, HUGO, IRE],
+    );
+    club = await as(GIO, async (tx) => (await tx.query<{ id: string }>(`select create_group('Club', 'other', 'ARS') as id`)).rows[0]!.id);
+    await joinWithInvite(club, GIO, HUGO);
+    await joinWithInvite(club, GIO, IRE);
+    gioM = await memberId(club, GIO);
+    hugoM = await memberId(club, HUGO);
+    ireM = await memberId(club, IRE);
+  });
+
+  it('un miembro que no es dueño no puede eliminar el grupo', async () => {
+    await expect(as(HUGO, (tx) => tx.query('select delete_group($1)', [club]))).rejects.toThrow(/NOT_OWNER/);
+  });
+
+  it('un miembro que no es dueño no puede quitar a otro con cuenta, pero sí a un invitado', async () => {
+    await expect(
+      as(HUGO, (tx) => tx.query('update group_members set left_at = now() where id = $1', [ireM])),
+    ).rejects.toThrow(/NOT_OWNER/);
+    const tio = await as(HUGO, async (tx) =>
+      (await tx.query<{ id: string }>(`insert into group_members (group_id, display_name) values ($1, 'Tío') returning id`, [club])).rows[0]!.id,
+    );
+    await as(HUGO, (tx) => tx.query('update group_members set left_at = now() where id = $1', [tio]));
+  });
+
+  it('nadie puede quitar al dueño', async () => {
+    await expect(
+      as(HUGO, (tx) => tx.query('update group_members set left_at = now() where id = $1', [gioM])),
+    ).rejects.toThrow(/CANNOT_REMOVE_OWNER/);
+  });
+
+  it('nadie modifica la tabla de grupos directo (ni el dueño, ni para saltear la validación de saldos)', async () => {
+    await expect(
+      as(GIO, (tx) => tx.query('update groups set deleted_at = now() where id = $1', [club])),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      as(GIO, (tx) => tx.query('update groups set created_by = $2 where id = $1', [club, HUGO])),
+    ).rejects.toThrow(/permission denied/);
+  });
+
+  it('cada uno puede salirse por su cuenta con el saldo en cero', async () => {
+    await as(IRE, (tx) => tx.query('update group_members set left_at = now() where id = $1', [ireM]));
+    expect(await sees(IRE, club)).toBe(false);
+  });
+
+  it('si el dueño se va, la propiedad pasa al miembro con cuenta más antiguo', async () => {
+    await as(GIO, (tx) => tx.query('update group_members set left_at = now() where id = $1', [gioM]));
+    expect(await role(gioM)).toBe('member');
+    expect(await role(hugoM)).toBe('owner');
+    expect(await sees(GIO, club)).toBe(false);
+  });
+
+  it('el único miembro con cuenta no puede salir: tiene que eliminar el grupo', async () => {
+    await expect(
+      as(HUGO, (tx) => tx.query('update group_members set left_at = now() where id = $1', [hugoM])),
+    ).rejects.toThrow(/LAST_REGISTERED_MEMBER/);
+    await as(HUGO, (tx) => tx.query('select delete_group($1)', [club]));
+  });
+
+  it('created_by lo fija el servidor: no se puede cargar un pago ni un gasto a nombre de otro', async () => {
+    const solo = await as(ANA, async (tx) => (await tx.query<{ id: string }>(`select create_group('Autoría', 'other', 'ARS') as id`)).rows[0]!.id);
+    await joinWithInvite(solo, ANA, BETO);
+    const a = await memberId(solo, ANA);
+    const b = await memberId(solo, BETO);
+    const pago = await as(BETO, async (tx) =>
+      (await tx.query<{ created_by: string }>(
+        `insert into settlements (group_id, from_member_id, to_member_id, amount_minor, currency, created_by)
+         values ($1, $2, $3, 100, 'ARS', $4) returning id, created_by`,
+        [solo, b, a, ANA],
+      )).rows[0]!,
+    );
+    expect(pago.created_by).toBe(BETO);
+
+    const gasto = await as(BETO, async (tx) => {
+      const r = await tx.query<{ id: string; created_by: string }>(
+        `insert into expenses (group_id, description, amount_minor, currency, created_by) values ($1, 'Directo', 100, 'ARS', $2) returning id, created_by`,
+        [solo, ANA],
+      );
+      await tx.query(`insert into expense_payers (expense_id, member_id, amount_minor) values ($1, $2, 100)`, [r.rows[0]!.id, b]);
+      await tx.query(`insert into expense_shares (expense_id, member_id, amount_minor) values ($1, $2, 100)`, [r.rows[0]!.id, b]);
+      return r.rows[0]!;
+    });
+    expect(gasto.created_by).toBe(BETO);
+
+    // Al editar, el autor no cambia.
+    const after = await as(ANA, async (tx) =>
+      (await tx.query<{ created_by: string }>(`update expenses set created_by = $2, description = 'Editado' where id = $1 returning created_by`, [gasto.id, ANA])).rows[0]!,
+    );
+    expect(after.created_by).toBe(BETO);
+  });
+
+  it('un gasto no se puede mover a otro grupo', async () => {
+    const gasto = (await db.query<{ id: string }>(`select id from expenses where description = 'Editado'`)).rows[0]!.id;
+    await expect(
+      as(ANA, (tx) => tx.query('update expenses set group_id = $2 where id = $1', [gasto, tripId])),
+    ).rejects.toThrow(/GROUP_IMMUTABLE/);
+  });
+
+  it('las invitaciones vencen como máximo a los 14 días', async () => {
+    const r = await as(ANA, async (tx) =>
+      (await tx.query<{ days: number }>(
+        `insert into group_invites (group_id, created_by, expires_at) values ($1, $2, '9999-12-31')
+         returning extract(epoch from (expires_at - now())) / 86400 as days`,
+        [tripId, ANA],
+      )).rows[0]!,
+    );
+    expect(Number(r.days)).toBeLessThanOrEqual(14.001);
+  });
+});

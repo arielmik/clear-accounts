@@ -65,6 +65,9 @@ export default function GroupDetailScreen() {
   const allMembers = group.data?.group_members ?? [];
   const members = allMembers.filter((m) => m.left_at === null);
   const me = members.find((m) => m.user_id === userId);
+  // Roles: el dueño elimina el grupo y quita a miembros con cuenta; cualquiera quita
+  // invitados sin cuenta y puede salirse por su cuenta. La base lo exige igual.
+  const iAmOwner = me?.role === 'owner';
   const nameOf = (memberId: string) => {
     const m = allMembers.find((x) => x.id === memberId);
     return m?.user_id === userId ? t.common.me : (m?.display_name ?? '?');
@@ -156,6 +159,14 @@ export default function GroupDetailScreen() {
   }
 
   const allSettled = (balances.data ?? []).every((b) => b.balance_minor === 0);
+
+  async function leave() {
+    if (!me || !(await confirm(t.groups.confirmLeave(g.name), t.groups.leave, t.common.cancel))) return;
+    await runMemberAction(async () => {
+      await removeMember(me.id);
+      router.back();
+    });
+  }
 
   async function removeGroup() {
     if (!(await confirm(t.groups.confirmDeleteGroup(g.name), t.groups.deleteGroup, t.common.cancel))) return;
@@ -478,9 +489,9 @@ export default function GroupDetailScreen() {
                       ) : null}
                       {pending ? (
                         <Text style={{ color: theme.muted, fontSize: 13 }}>{t.groups.pendingBalance}</Text>
-                      ) : (
+                      ) : isGuest || (iAmOwner && m.role !== 'owner') ? (
                         <Chip label={t.groups.remove} onPress={() => remove(m)} />
-                      )}
+                      ) : null}
                     </Row>
                   ) : null}
                 </View>
@@ -504,12 +515,22 @@ export default function GroupDetailScreen() {
               disabled={!guestName.trim()}
             />
           </Row>
-          <View style={{ marginTop: space.xl, gap: space.xs }}>
-            <Button title={t.groups.deleteGroup} variant="secondary" onPress={removeGroup} disabled={!allSettled} />
-            {!allSettled ? (
-              <Text style={{ color: theme.muted, fontSize: 13, textAlign: 'center' }}>{t.groups.deleteGroupHint}</Text>
-            ) : null}
-          </View>
+          {g.kind !== 'personal' && me ? (
+            <View style={{ marginTop: space.xl, gap: space.xs }}>
+              <Button title={t.groups.leave} variant="secondary" onPress={leave} disabled={!!balanceOf.get(me.id)} />
+              {balanceOf.get(me.id) ? (
+                <Text style={{ color: theme.muted, fontSize: 13, textAlign: 'center' }}>{t.groups.leaveHint}</Text>
+              ) : null}
+            </View>
+          ) : null}
+          {iAmOwner ? (
+            <View style={{ marginTop: space.md, gap: space.xs }}>
+              <Button title={t.groups.deleteGroup} variant="secondary" onPress={removeGroup} disabled={!allSettled} />
+              {!allSettled ? (
+                <Text style={{ color: theme.muted, fontSize: 13, textAlign: 'center' }}>{t.groups.deleteGroupHint}</Text>
+              ) : null}
+            </View>
+          ) : null}
         </>
       ) : null}
     </Screen>
