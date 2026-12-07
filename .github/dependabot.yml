@@ -17,15 +17,23 @@ updates:
         dependency-type: production
         update-types: [patch]
     ignore:
-      # Expo y React Native se actualizan juntos con `npx expo install --fix` al cambiar de
-      # SDK (cambia la parte nativa: requiere APK nuevo). Dependabot solo avisa parches de seguridad.
-      - dependency-name: "expo*"
-        update-types: [version-update:semver-major, version-update:semver-minor]
-      - dependency-name: "react-native*"
-        update-types: [version-update:semver-major, version-update:semver-minor]
+      # Expo, React Native, React y los módulos nativos se actualizan juntos con
+      # `npx expo install --fix` al cambiar de SDK, en un APK planificado. Cualquier cambio
+      # en ellos (incluso un parche) cambia el runtime: los celulares dejarían de recibir
+      # OTA hasta instalar un APK nuevo. Sus avisos de seguridad siguen apareciendo en
+      # Security → Dependabot alerts.
+      - dependency-name: "expo"
+      - dependency-name: "expo-*"
+      - dependency-name: "@expo/*"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-*"
+      - dependency-name: "@react-native/*"
+      - dependency-name: "@react-native-*/*"
       - dependency-name: "react"
-        update-types: [version-update:semver-major]
       - dependency-name: "react-dom"
+      - dependency-name: "@types/react"
+      # TypeScript: la versión mayor la fija el SDK de Expo.
+      - dependency-name: "typescript"
         update-types: [version-update:semver-major]
 
   - package-ecosystem: github-actions
