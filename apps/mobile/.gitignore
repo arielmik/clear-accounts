@@ -39,3 +39,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# Firma de actualizaciones (EAS Update): el certificado PÚBLICO va al repo; la clave
+# privada NUNCA (vive en el secreto CODE_SIGNING_PRIVATE_KEY de GitHub Actions).
+!certs/certificate.pem
+*private-key*
+keys/
