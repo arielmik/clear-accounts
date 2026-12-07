@@ -1,0 +1,54 @@
+# Publica una actualización OTA (EAS Update) FIRMADA al canal preview.
+#
+# Las apps compiladas con certs/certificate.pem solo aceptan actualizaciones firmadas con
+# la clave privada correspondiente, que vive únicamente en el secreto
+# CODE_SIGNING_PRIVATE_KEY de este repositorio. Así, robar la cuenta de Expo no alcanza
+# para mandar código a los celulares: también hace falta GitHub.
+#
+# Uso: Actions → "Publicar actualización" → Run workflow (solo desde main).
+# Secretos requeridos: EXPO_TOKEN (token de robot de Expo) y CODE_SIGNING_PRIVATE_KEY.
+name: Publicar actualización
+
+on:
+  workflow_dispatch:
+    inputs:
+      message:
+        description: Mensaje de la actualización (qué cambia)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-update
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+      - name: Publicar firmado
+        working-directory: apps/mobile
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          CODE_SIGNING_PRIVATE_KEY: ${{ secrets.CODE_SIGNING_PRIVATE_KEY }}
+          MESSAGE: ${{ inputs.message }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ] || [ -z "$CODE_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::Faltan los secretos EXPO_TOKEN y/o CODE_SIGNING_PRIVATE_KEY"; exit 1
+          fi
+          umask 077
+          printf '%s\n' "$CODE_SIGNING_PRIVATE_KEY" > "$RUNNER_TEMP/private-key.pem"
+          trap 'rm -f "$RUNNER_TEMP/private-key.pem"' EXIT
+          CODE_SIGNING_KEY_PATH="$RUNNER_TEMP/private-key.pem" npm run publish -- --message "$MESSAGE" --non-interactive

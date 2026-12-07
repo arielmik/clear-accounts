@@ -34,7 +34,8 @@
         {
           "color": "#0E9F6E"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
     "scheme": "clearaccounts",
     "runtimeVersion": {
@@ -52,7 +53,12 @@
     },
     "owner": "alnama-llc",
     "updates": {
-      "url": "https://u.expo.dev/61165cd3-5771-4ce1-b836-319a210b5c0a"
+      "url": "https://u.expo.dev/61165cd3-5771-4ce1-b836-319a210b5c0a",
+      "codeSigningCertificate": "./certs/certificate.pem",
+      "codeSigningMetadata": {
+        "keyid": "main",
+        "alg": "rsa-v1_5-sha256"
+      }
     }
   }
 }
